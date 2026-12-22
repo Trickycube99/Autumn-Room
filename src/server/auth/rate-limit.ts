@@ -38,11 +38,7 @@ export interface RateLimitResult {
  * Consumes one sign-in/re-auth attempt against both per-email and per-IP windows.
  * Note (DEC-04): in-memory store for single-instance local/pilot deployment.
  */
-export function consumeAuthRateLimit(
-  email: string,
-  ip: string,
-  now = Date.now(),
-): RateLimitResult {
+export function consumeAuthRateLimit(email: string, ip: string, now = Date.now()): RateLimitResult {
   pruneExpired(now);
 
   const emailKey = `email:${email.trim().toLowerCase()}`;

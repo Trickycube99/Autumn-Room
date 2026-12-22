@@ -11,11 +11,7 @@ import {
   signTimestamp,
 } from "@/server/auth/cookies";
 import { AuthError, toErrorResponse } from "@/server/auth/errors";
-import {
-  consumeAuthRateLimit,
-  getClientIp,
-  resetAuthRateLimit,
-} from "@/server/auth/rate-limit";
+import { consumeAuthRateLimit, getClientIp, resetAuthRateLimit } from "@/server/auth/rate-limit";
 import { loadUserWithPermissions, serializeUserSummary } from "@/server/auth/session";
 import { createSupabaseServerClient } from "@/server/auth/supabase";
 import { getDb } from "@/server/db";
@@ -96,10 +92,7 @@ export async function POST(request: Request) {
       .set({ lastSeenAt: new Date(now), updatedAt: new Date(now) })
       .where(eq(users.id, appUser.id));
 
-    const response = NextResponse.json(
-      { user: serializeUserSummary(appUser) },
-      { status: 200 },
-    );
+    const response = NextResponse.json({ user: serializeUserSummary(appUser) }, { status: 200 });
 
     response.cookies.set(
       LAST_ACTIVITY_COOKIE,

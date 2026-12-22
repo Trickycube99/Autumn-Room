@@ -156,7 +156,11 @@ export async function requireUser(options: GetCurrentUserOptions = {}): Promise<
   const { user, reason } = await getCurrentUser(options);
   if (!user) {
     if (reason === "timeout") {
-      throw new AuthError(401, "SESSION_EXPIRED", "Your session expired after 12 hours of inactivity.");
+      throw new AuthError(
+        401,
+        "SESSION_EXPIRED",
+        "Your session expired after 12 hours of inactivity.",
+      );
     }
     if (reason === "deactivated") {
       throw new AuthError(401, "ACCOUNT_DEACTIVATED", "This account has been deactivated.");

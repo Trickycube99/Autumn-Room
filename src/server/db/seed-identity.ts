@@ -104,10 +104,7 @@ export async function seedIdentity(db: Database): Promise<SeedIdentityResult> {
           throw new Error(`Missing permission ID for ${permKey}`);
         }
 
-        await tx
-          .insert(rolePermissions)
-          .values({ roleId, permissionId })
-          .onConflictDoNothing();
+        await tx.insert(rolePermissions).values({ roleId, permissionId }).onConflictDoNothing();
 
         rolePermissionCount += 1;
       }

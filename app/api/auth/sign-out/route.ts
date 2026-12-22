@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
-import { LAST_ACTIVITY_COOKIE, REAUTH_AT_COOKIE, sessionCookieOptions } from "@/server/auth/cookies";
+import {
+  LAST_ACTIVITY_COOKIE,
+  REAUTH_AT_COOKIE,
+  sessionCookieOptions,
+} from "@/server/auth/cookies";
 import { toErrorResponse } from "@/server/auth/errors";
 import { createSupabaseServerClient } from "@/server/auth/supabase";
 

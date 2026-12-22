@@ -75,9 +75,7 @@ export interface RunIdempotentInput<T> {
  *
  * If `execute` throws, the transaction rolls back including the idempotency row.
  */
-export async function runIdempotent<T>(
-  input: RunIdempotentInput<T>,
-): Promise<IdempotentResult<T>> {
+export async function runIdempotent<T>(input: RunIdempotentInput<T>): Promise<IdempotentResult<T>> {
   const trimmedKey = input.key.trim();
   if (!trimmedKey || trimmedKey.length > MAX_KEY_LENGTH) {
     throw new IdempotencyError(

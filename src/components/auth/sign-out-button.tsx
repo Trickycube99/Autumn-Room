@@ -25,7 +25,13 @@ export function SignOutButton({ variant = "outline", className }: SignOutButtonP
   }
 
   return (
-    <Button type="button" variant={variant} className={className} onClick={handleSignOut} disabled={busy}>
+    <Button
+      type="button"
+      variant={variant}
+      className={className}
+      onClick={handleSignOut}
+      disabled={busy}
+    >
       {busy ? "Signing out..." : "Sign out"}
     </Button>
   );
