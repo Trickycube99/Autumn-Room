@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { toIstDateString } from "@/lib/ist";
 import { AppError } from "@/server/auth/errors";
 import { requirePermission, type AuthenticatedUser } from "@/server/auth/session";
-import type { Database } from "@/server/db";
+import type { Database, DbOrTx } from "@/server/db";
 import {
   categories,
   modifierGroups,
@@ -1050,7 +1050,7 @@ export interface OrderableProductSnapshot {
  * `createOrder` transaction.
  */
 export async function assertProductAvailableForOrder(
-  db: Database,
+  db: DbOrTx,
   input: {
     businessId: string;
     productId: string;

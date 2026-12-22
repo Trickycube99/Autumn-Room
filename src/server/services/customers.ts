@@ -4,7 +4,13 @@ import { AppError, AuthError } from "@/server/auth/errors";
 import { assertCanManageSetting } from "@/server/auth/policies";
 import { requirePermission, type AuthenticatedUser } from "@/server/auth/session";
 import type { Database } from "@/server/db";
-import { businessSettings, customerAddresses, customers, deliveryAreas } from "@/server/db/schema";
+import {
+  businessSettings,
+  customerAddresses,
+  customers,
+  deliveryAreas,
+  orders,
+} from "@/server/db/schema";
 import { writeAudit } from "./audit";
 
 export type OrderFulfilmentContext = "DELIVERY" | "PICKUP";
@@ -54,7 +60,7 @@ export interface SerializedCustomer {
   addresses: SerializedAddress[];
 }
 
-export interface OrderHistoryStubItem {
+export interface CustomerOrderHistoryItem {
   orderId: string;
   orderNumber: string;
   channel: string;
@@ -65,15 +71,37 @@ export interface OrderHistoryStubItem {
 }
 
 /**
- * Order history stub for WP-04.
- *
- * The `orders` table is introduced in WP-05 (Order domain core). Until WP-05
- * lands, this returns an empty list rather than creating a premature table.
+ * Loads a customer's order history from `orders` (resolves DEC-12 from WP-04).
+ * Direct and aggregator channels are clearly tagged via `isAggregator`.
  */
-export async function getCustomerOrderHistoryStub(
-  _customerId: string,
-): Promise<OrderHistoryStubItem[]> {
-  return [];
+export async function getCustomerOrderHistory(
+  db: Database,
+  customerId: string,
+  businessId: string,
+): Promise<CustomerOrderHistoryItem[]> {
+  const rows = await db
+    .select({
+      orderId: orders.id,
+      orderNumber: orders.orderNumber,
+      channel: orders.channel,
+      totalPaise: orders.totalPaise,
+      status: orders.status,
+      receivedAt: orders.receivedAt,
+    })
+    .from(orders)
+    .where(and(eq(orders.customerId, customerId), eq(orders.businessId, businessId)))
+    .orderBy(desc(orders.receivedAt))
+    .limit(50);
+
+  return rows.map((row) => ({
+    orderId: row.orderId,
+    orderNumber: row.orderNumber,
+    channel: row.channel,
+    isAggregator: row.channel === "ZOMATO" || row.channel === "SWIGGY",
+    totalPaise: row.totalPaise.toString(),
+    status: row.status,
+    receivedAt: row.receivedAt.toISOString(),
+  }));
 }
 
 function getPgErrorCode(err: unknown): string | undefined {
@@ -235,7 +263,7 @@ export async function getCustomerProfile(
 
   const addressMap = await loadAddressesByCustomerIds(db, [row.id]);
   const customer = serializeCustomerForActor(actor, row, addressMap.get(row.id) ?? [], context);
-  const orderHistory = await getCustomerOrderHistoryStub(row.id);
+  const orderHistory = await getCustomerOrderHistory(db, row.id, actor.businessId);
 
   const [settingsRow] = await db
     .select({ customerNoticeText: businessSettings.customerNoticeText })

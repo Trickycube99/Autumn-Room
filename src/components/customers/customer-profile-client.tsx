@@ -2,7 +2,8 @@
 
 import { type FormEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
-import type { OrderHistoryStubItem, SerializedCustomer } from "@/server/services/customers";
+import { formatInr } from "@/lib/money";
+import type { CustomerOrderHistoryItem, SerializedCustomer } from "@/server/services/customers";
 import type { DeliveryAreaItem } from "./customers-workspace";
 
 type Feedback = { kind: "success" | "error"; message: string } | null;
@@ -12,7 +13,7 @@ const inputCls =
 
 export interface CustomerProfileClientProps {
   initialCustomer: SerializedCustomer;
-  orderHistory: OrderHistoryStubItem[];
+  orderHistory: CustomerOrderHistoryItem[];
   customerNoticeText: string | null;
   deliveryAreas: DeliveryAreaItem[];
   canEdit: boolean;
@@ -261,14 +262,30 @@ export function CustomerProfileClient({
         ) : null}
       </section>
 
-      {/* Order history stub — populated once WP-05 creates the orders table. */}
-      <section className="space-y-2 rounded-md border border-border bg-card p-5">
+      <section className="space-y-3 rounded-md border border-border bg-card p-5">
         <h2 className="text-lg font-semibold">Order history</h2>
         {orderHistory.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            No orders recorded yet. Direct and aggregator order history connects in WP-05.
-          </p>
-        ) : null}
+          <p className="text-sm text-muted-foreground">No orders recorded yet.</p>
+        ) : (
+          <ul className="space-y-2 text-sm">
+            {orderHistory.map((item) => (
+              <li
+                key={item.orderId}
+                className="flex flex-wrap items-center justify-between gap-2 rounded border border-border px-3 py-2"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono font-medium">{item.orderNumber}</span>
+                  <span className="rounded bg-secondary px-2 py-0.5 text-xs">
+                    {item.channel}
+                    {item.isAggregator ? " (Aggregator)" : ""}
+                  </span>
+                  <span className="text-xs text-muted-foreground">{item.status}</span>
+                </div>
+                <span className="font-medium">{formatInr(BigInt(item.totalPaise))}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </div>
   );
