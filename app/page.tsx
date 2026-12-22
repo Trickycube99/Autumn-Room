@@ -49,8 +49,13 @@ export default async function HomePage() {
 
       {user ? (
         <div className="flex flex-wrap gap-3">
-          {canViewSettings(user) ? (
+          {user.permissions.has("menu.view") ? (
             <Button asChild>
+              <Link href="/menu">Menu</Link>
+            </Button>
+          ) : null}
+          {canViewSettings(user) ? (
+            <Button asChild variant="secondary">
               <Link href="/settings">Settings & Tax</Link>
             </Button>
           ) : null}
