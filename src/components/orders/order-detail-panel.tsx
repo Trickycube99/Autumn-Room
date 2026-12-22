@@ -8,6 +8,7 @@ import { formatBpsPercent, formatInr } from "@/lib/money";
 import type { AllowedOrderAction } from "@/lib/order-state";
 import type { OrderDetailDTO } from "@/server/services/order-queries";
 import { ChannelBadge, OrderAgeBadge, OrderStatusBadge, PaymentStateBadge } from "./order-badges";
+import { OrderBillingPanel } from "./order-billing-panel";
 
 interface OrderDetailPanelProps {
   order: OrderDetailDTO;
@@ -374,9 +375,7 @@ export function OrderDetailPanel({
               </>
             )}
           </dl>
-          <p className="text-[11px] text-muted-foreground">
-            Payment ledger entries and receipts are added in WP-10 / WP-11.
-          </p>
+          <OrderBillingPanel order={order} onOrderUpdated={onOrderUpdated} />
         </section>
       ) : null}
 
