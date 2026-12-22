@@ -77,6 +77,16 @@ export default async function HomePage() {
           <Button asChild>
             <Link href="/orders">Orders queue</Link>
           </Button>
+          {user.permissions.has("kds.operate") ? (
+            <Button asChild variant="secondary">
+              <Link href="/kds">Kitchen display</Link>
+            </Button>
+          ) : null}
+          {user.permissions.has("dispatch.operate") ? (
+            <Button asChild variant="secondary">
+              <Link href="/dispatch">Dispatch</Link>
+            </Button>
+          ) : null}
           {user.permissions.has("menu.view") ? (
             <Button asChild variant="secondary">
               <Link href="/menu">Menu</Link>
