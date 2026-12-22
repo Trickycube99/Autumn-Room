@@ -78,6 +78,13 @@
       "when": 1797959225669,
       "tag": "0010_orders_list_view_and_realtime",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797959939579,
+      "tag": "0011_cashier_view_financial_permission",
+      "breakpoints": true
     }
   ]
 }

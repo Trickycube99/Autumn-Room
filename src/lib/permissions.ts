@@ -96,6 +96,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<SystemRoleKey, readonly Permission
     "order.create",
     "order.edit_pre_prep",
     "order.cancel_pre_prep",
+    "order.view_financial",
     "payment.record",
     "refund.issue",
     "discount.apply",

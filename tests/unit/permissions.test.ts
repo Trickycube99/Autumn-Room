@@ -35,6 +35,8 @@ describe("permissions vocabulary (PRD 4.2 & 4.3)", () => {
     expect(DEFAULT_ROLE_PERMISSIONS.cashier).not.toContain("refund.issue_unlimited");
     expect(DEFAULT_ROLE_PERMISSIONS.cashier).toContain("refund.issue");
     expect(DEFAULT_ROLE_PERMISSIONS.cashier).toContain("order.create");
+    // DEC-22: Cashier takes payments and must see sales totals / amount owed.
+    expect(DEFAULT_ROLE_PERMISSIONS.cashier).toContain("order.view_financial");
     expect(DEFAULT_ROLE_PERMISSIONS.kitchen).toEqual(["kds.operate"]);
     expect(DEFAULT_ROLE_PERMISSIONS.dispatch).toEqual([
       "dispatch.operate",

@@ -55,6 +55,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Check no aggregator domain calls
+        run: pnpm check:no-aggregator-calls
+
       - name: Lint
         run: pnpm lint
 
