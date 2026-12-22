@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { Button } from "@/components/ui/button";
 
@@ -17,7 +18,7 @@ export default function NotAuthorizedPage() {
 
       <div className="flex flex-wrap gap-3">
         <Button asChild>
-          <a href="/">Return home</a>
+          <Link href="/">Return home</Link>
         </Button>
         <SignOutButton />
       </div>
