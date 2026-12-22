@@ -92,6 +92,13 @@
       "when": 1797959989674,
       "tag": "0012_v_order_list_aggregator_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797960344042,
+      "tag": "0013_v_kds_tickets_view",
+      "breakpoints": true
     }
   ]
 }
