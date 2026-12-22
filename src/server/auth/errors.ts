@@ -13,6 +13,17 @@ export class AuthError extends Error {
   }
 }
 
+export class AppError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = "AppError";
+  }
+}
+
 export function toErrorResponse(err: unknown): NextResponse {
   if (err instanceof AuthError) {
     const headers: Record<string, string> = {};
@@ -25,7 +36,7 @@ export function toErrorResponse(err: unknown): NextResponse {
     );
   }
 
-  if (err instanceof IdempotencyError) {
+  if (err instanceof IdempotencyError || err instanceof AppError) {
     return NextResponse.json({ code: err.code, message: err.message }, { status: err.status });
   }
 
