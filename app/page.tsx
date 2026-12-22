@@ -68,8 +68,11 @@ export default async function HomePage() {
 
       {user ? (
         <div className="flex flex-wrap gap-3">
+          <Button asChild>
+            <Link href="/orders">Orders queue</Link>
+          </Button>
           {user.permissions.has("menu.view") ? (
-            <Button asChild>
+            <Button asChild variant="secondary">
               <Link href="/menu">Menu</Link>
             </Button>
           ) : null}
