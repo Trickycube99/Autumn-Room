@@ -1,6 +1,8 @@
+import Link from "next/link";
 import { AccountPanel } from "@/components/auth/account-panel";
 import { Button } from "@/components/ui/button";
 import { getAppVersion } from "@/lib/env";
+import { canViewSettings } from "@/server/auth/policies";
 import { getCurrentUser } from "@/server/auth/session";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +19,7 @@ export default async function HomePage() {
           Autumn Room POS Platform
         </h1>
         <p className="max-w-xl text-base text-muted-foreground">
-          Authentication, roles, permissions, and audit foundation (WP-01).
+          Foundation, auth, RBAC, audit, settings, and tax configuration (WP-02).
         </p>
       </header>
 
@@ -46,7 +48,12 @@ export default async function HomePage() {
       )}
 
       {user ? (
-        <div>
+        <div className="flex flex-wrap gap-3">
+          {canViewSettings(user) ? (
+            <Button asChild>
+              <Link href="/settings">Settings & Tax</Link>
+            </Button>
+          ) : null}
           <Button asChild variant="outline">
             <a href="/health">Inspect /health</a>
           </Button>
