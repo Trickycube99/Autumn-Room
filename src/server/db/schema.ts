@@ -635,22 +635,26 @@ export const orderItems = pgTable(
   ],
 );
 
-export const orderItemModifiers = pgTable("order_item_modifiers", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  orderItemId: uuid("order_item_id")
-    .notNull()
-    .references(() => orderItems.id),
-  modifierId: uuid("modifier_id").references(() => modifiers.id),
-  nameSnapshot: text("name_snapshot").notNull(),
-  kind: text("kind").notNull(),
-  quantity: integer("quantity").notNull().default(1),
-  priceDeltaSnapshotPaise: bigint("price_delta_snapshot_paise", { mode: "bigint" })
-    .notNull()
-    .default(sql`0`),
-}, (table) => [
-  check("order_item_modifiers_kind_check", sql`${table.kind} IN ('ADD_ON','REMOVE','PREP_NOTE')`),
-  check("order_item_modifiers_quantity_check", sql`${table.quantity} > 0`),
-]);
+export const orderItemModifiers = pgTable(
+  "order_item_modifiers",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    orderItemId: uuid("order_item_id")
+      .notNull()
+      .references(() => orderItems.id),
+    modifierId: uuid("modifier_id").references(() => modifiers.id),
+    nameSnapshot: text("name_snapshot").notNull(),
+    kind: text("kind").notNull(),
+    quantity: integer("quantity").notNull().default(1),
+    priceDeltaSnapshotPaise: bigint("price_delta_snapshot_paise", { mode: "bigint" })
+      .notNull()
+      .default(sql`0`),
+  },
+  (table) => [
+    check("order_item_modifiers_kind_check", sql`${table.kind} IN ('ADD_ON','REMOVE','PREP_NOTE')`),
+    check("order_item_modifiers_quantity_check", sql`${table.quantity} > 0`),
+  ],
+);
 
 export const orderStatusEvents = pgTable(
   "order_status_events",

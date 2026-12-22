@@ -145,7 +145,15 @@ async function computeOrderLinesAndTotals(
 
   const taxCache = new Map<
     string,
-    { code: string; rates: Array<{ component: string; rateBps: number; effectiveFrom: string; effectiveTo: string | null }> }
+    {
+      code: string;
+      rates: Array<{
+        component: string;
+        rateBps: number;
+        effectiveFrom: string;
+        effectiveTo: string | null;
+      }>;
+    }
   >();
 
   const computedLines: ComputedLine[] = [];
@@ -291,7 +299,7 @@ export async function createOrder(
         }
       }
 
-      let customerId: string | null = input.customerId ?? null;
+      const customerId: string | null = input.customerId ?? null;
       let customerNameSnapshot = input.customerName?.trim() || null;
       let customerPhoneSnapshot: string | null = null;
 
@@ -756,7 +764,11 @@ export async function editOrder(
       }
     } else if (input.discountPaise !== undefined) {
       if (discountPaise < 0n || discountPaise > subtotalPaise) {
-        throw new AppError(400, "INVALID_DISCOUNT", "Order discount must be between 0 and subtotal.");
+        throw new AppError(
+          400,
+          "INVALID_DISCOUNT",
+          "Order discount must be between 0 and subtotal.",
+        );
       }
       if (discountPaise > 0n) {
         requirePermission(actor, "discount.apply");
