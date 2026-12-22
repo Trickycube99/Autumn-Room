@@ -7,7 +7,7 @@ import { ORDER_STATUSES, type OrderStatus } from "@/lib/order-state";
 import { DEFAULT_ROLE_PERMISSIONS } from "@/lib/permissions";
 import type { AuthenticatedUser } from "@/server/auth/session";
 import { closeDatabase, getDb } from "@/server/db";
-import { aggregatorOrders, orders, orderTargets, users } from "@/server/db/schema";
+import { orders, orderTargets, users } from "@/server/db/schema";
 import { DEFAULT_BUSINESS_ID, seedIdentity } from "@/server/db/seed-identity";
 import { createCategory, createProduct } from "@/server/services/menu";
 import { getOrderDetail, listOrders } from "@/server/services/order-queries";
@@ -165,12 +165,16 @@ describe("WP-07 unified order queue & detail queries (v_order_list)", () => {
       .set({ receivedAt: new Date(Date.now() - 25 * 60 * 1000) })
       .where(eq(orders.id, overdueOrderId));
 
-    // 4. Aggregator order (ZOMATO) with external reference
+    // 4. Aggregator order (ZOMATO) with external reference (inserted atomically by createOrder)
     const { body: o4 } = await createOrder(
       db,
       {
         channel: "ZOMATO",
         externalReference: aggRef,
+        aggregator: {
+          aggregatorOrderRef: aggRef,
+          aggregatorReportedTotalPaise: 26250n,
+        },
         fulfilment: "DELIVERY",
         customerName: `Agg ${tag}`,
         deliveryAddress: "Partner Pickup",
@@ -180,12 +184,6 @@ describe("WP-07 unified order queue & detail queries (v_order_list)", () => {
       `wp07-o4-${tag}`,
     );
     aggOrderId = o4.id;
-    await db.insert(aggregatorOrders).values({
-      orderId: aggOrderId,
-      channel: "ZOMATO",
-      aggregatorOrderRef: aggRef,
-      aggregatorReportedTotalPaise: 26250n,
-    });
     await transitionOrder(db, aggOrderId, "CANCELLED", manager, "Customer cancelled");
 
     // 5. IST boundary order: 2026-06-15T19:00:00Z == 2026-06-16 00:30 IST

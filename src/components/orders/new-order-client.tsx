@@ -445,7 +445,12 @@ export function NewOrderClient({ catalog, initialSource }: NewOrderClientProps) 
 
   const commissionPreview = useMemo(() => {
     const raw = commissionInput.trim();
-    if (!raw) return { bps: null as number | null, paise: null as bigint | null, error: null as string | null };
+    if (!raw)
+      return {
+        bps: null as number | null,
+        paise: null as bigint | null,
+        error: null as string | null,
+      };
     const base = aggregatorReportedParse.paise ?? summary.totalPaise;
     if (commissionMode === "PERCENT") {
       if (!COMMISSION_PCT_RE.test(raw)) {
@@ -792,10 +797,7 @@ export function NewOrderClient({ catalog, initialSource }: NewOrderClientProps) 
                     onChange={(e) => setCommissionInput(e.target.value)}
                   />
                   {commissionPreview.paise !== null ? (
-                    <p
-                      className="text-xs text-muted-foreground"
-                      data-testid="commission-preview"
-                    >
+                    <p className="text-xs text-muted-foreground" data-testid="commission-preview">
                       Stored commission:{" "}
                       <span className="font-mono font-semibold text-foreground">
                         {formatInr(commissionPreview.paise)}
@@ -819,9 +821,7 @@ export function NewOrderClient({ catalog, initialSource }: NewOrderClientProps) 
                     className={inputCls}
                     value={settlementStatus}
                     onChange={(e) =>
-                      setSettlementStatus(
-                        e.target.value as "PENDING" | "SETTLED" | "DISPUTED",
-                      )
+                      setSettlementStatus(e.target.value as "PENDING" | "SETTLED" | "DISPUTED")
                     }
                   >
                     {SETTLEMENT_STATUSES.map((st) => (

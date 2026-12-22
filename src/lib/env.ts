@@ -68,7 +68,9 @@ export function isTrustedDeviceSessionEnabled(): boolean {
  * Feature flag for official Zomato/Swiggy partner API integration (WP-08 / D9).
  * Defaults to false; manual-entry fallback is the launch path.
  */
-export function isAggregatorApiEnabled(raw: NodeJS.ProcessEnv = process.env): boolean {
+export function isAggregatorApiEnabled(
+  raw: Record<string, string | undefined> = process.env,
+): boolean {
   return raw.AGGREGATOR_API_ENABLED?.trim().toLowerCase() === "true";
 }
 

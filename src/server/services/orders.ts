@@ -108,17 +108,26 @@ export function resolveAggregatorCommission(params: {
   commissionBps?: number | null;
 }): { commissionPaise: bigint | null; commissionBps: number | null } {
   if (params.commissionBps !== undefined && params.commissionBps !== null) {
-    if (!Number.isInteger(params.commissionBps) || params.commissionBps < 0 || params.commissionBps > 10000) {
+    if (
+      !Number.isInteger(params.commissionBps) ||
+      params.commissionBps < 0 ||
+      params.commissionBps > 10000
+    ) {
       throw new AppError(400, "INVALID_COMMISSION", "Commission basis points must be 0 to 10000.");
     }
     return {
       commissionBps: params.commissionBps,
       commissionPaise:
-        params.commissionPaise ?? multiplyPaiseByBpsHalfUp(params.baseTotalPaise, params.commissionBps),
+        params.commissionPaise ??
+        multiplyPaiseByBpsHalfUp(params.baseTotalPaise, params.commissionBps),
     };
   }
 
-  if (params.commissionPercent !== undefined && params.commissionPercent !== null && params.commissionPercent.trim() !== "") {
+  if (
+    params.commissionPercent !== undefined &&
+    params.commissionPercent !== null &&
+    params.commissionPercent.trim() !== ""
+  ) {
     const cleaned = params.commissionPercent.trim();
     if (!PERCENT_INPUT_RE.test(cleaned)) {
       throw new AppError(
@@ -129,7 +138,11 @@ export function resolveAggregatorCommission(params: {
     }
     const bps = parsePercentStringToBps(cleaned);
     if (bps < 0 || bps > 10000) {
-      throw new AppError(400, "INVALID_COMMISSION", "Commission percent must be between 0 and 100.");
+      throw new AppError(
+        400,
+        "INVALID_COMMISSION",
+        "Commission percent must be between 0 and 100.",
+      );
     }
     return {
       commissionBps: bps,
@@ -383,291 +396,294 @@ export async function createOrder(
         }
 
         if (input.fulfilment === "DELIVERY") {
-        const hasAddress = Boolean(input.deliveryAddress?.trim());
-        const hasArea = Boolean(input.deliveryAreaId);
-        if (!hasAddress && !hasArea) {
-          throw new AppError(
-            400,
-            "DELIVERY_LOCATION_REQUIRED",
-            "Delivery orders require a delivery address or delivery area.",
-          );
+          const hasAddress = Boolean(input.deliveryAddress?.trim());
+          const hasArea = Boolean(input.deliveryAreaId);
+          if (!hasAddress && !hasArea) {
+            throw new AppError(
+              400,
+              "DELIVERY_LOCATION_REQUIRED",
+              "Delivery orders require a delivery address or delivery area.",
+            );
+          }
         }
-      }
 
-      let customerId: string | null = input.customerId ?? null;
-      let customerNameSnapshot = input.customerName?.trim() || null;
-      let customerPhoneSnapshot: string | null = null;
+        let customerId: string | null = input.customerId ?? null;
+        let customerNameSnapshot = input.customerName?.trim() || null;
+        let customerPhoneSnapshot: string | null = null;
 
-      if (input.customerPhone?.trim()) {
-        try {
-          customerPhoneSnapshot = normalizePhoneToE164(input.customerPhone);
-        } catch (err) {
-          throw new AppError(
-            400,
-            "INVALID_PHONE",
-            err instanceof Error ? err.message : "Invalid phone number.",
-          );
+        if (input.customerPhone?.trim()) {
+          try {
+            customerPhoneSnapshot = normalizePhoneToE164(input.customerPhone);
+          } catch (err) {
+            throw new AppError(
+              400,
+              "INVALID_PHONE",
+              err instanceof Error ? err.message : "Invalid phone number.",
+            );
+          }
         }
-      }
 
-      if (customerId) {
-        const [cust] = await tx
-          .select()
-          .from(customers)
-          .where(and(eq(customers.id, customerId), eq(customers.businessId, actor.businessId)))
-          .limit(1);
-        if (!cust) {
-          throw new AppError(404, "CUSTOMER_NOT_FOUND", "Customer not found.");
-        }
-        customerNameSnapshot = customerNameSnapshot ?? cust.name;
-        customerPhoneSnapshot = customerPhoneSnapshot ?? cust.phoneE164;
-      } else if (input.createCustomerIfMissing && (customerPhoneSnapshot || customerNameSnapshot)) {
-        if (customerPhoneSnapshot) {
-          const [existingCust] = await tx
+        if (customerId) {
+          const [cust] = await tx
             .select()
             .from(customers)
-            .where(
-              and(
-                eq(customers.businessId, actor.businessId),
-                eq(customers.phoneE164, customerPhoneSnapshot),
-              ),
-            )
+            .where(and(eq(customers.id, customerId), eq(customers.businessId, actor.businessId)))
             .limit(1);
-          if (existingCust) {
-            customerId = existingCust.id;
-            customerNameSnapshot = customerNameSnapshot ?? existingCust.name;
+          if (!cust) {
+            throw new AppError(404, "CUSTOMER_NOT_FOUND", "Customer not found.");
+          }
+          customerNameSnapshot = customerNameSnapshot ?? cust.name;
+          customerPhoneSnapshot = customerPhoneSnapshot ?? cust.phoneE164;
+        } else if (
+          input.createCustomerIfMissing &&
+          (customerPhoneSnapshot || customerNameSnapshot)
+        ) {
+          if (customerPhoneSnapshot) {
+            const [existingCust] = await tx
+              .select()
+              .from(customers)
+              .where(
+                and(
+                  eq(customers.businessId, actor.businessId),
+                  eq(customers.phoneE164, customerPhoneSnapshot),
+                ),
+              )
+              .limit(1);
+            if (existingCust) {
+              customerId = existingCust.id;
+              customerNameSnapshot = customerNameSnapshot ?? existingCust.name;
+            }
+          }
+          if (!customerId) {
+            requirePermission(actor, "customer.edit");
+            const [createdCust] = await tx
+              .insert(customers)
+              .values({
+                businessId: actor.businessId,
+                name: customerNameSnapshot,
+                phoneE164: customerPhoneSnapshot,
+              })
+              .returning();
+            if (createdCust) {
+              customerId = createdCust.id;
+              await writeAudit(tx, {
+                businessId: actor.businessId,
+                actorUserId: actor.id,
+                action: "customer.created",
+                entityType: "customer",
+                entityId: createdCust.id,
+                before: null,
+                after: {
+                  name: createdCust.name,
+                  phoneE164: createdCust.phoneE164,
+                },
+                reason: "Created during manual order entry",
+              });
+            }
           }
         }
-        if (!customerId) {
-          requirePermission(actor, "customer.edit");
-          const [createdCust] = await tx
-            .insert(customers)
-            .values({
-              businessId: actor.businessId,
-              name: customerNameSnapshot,
-              phoneE164: customerPhoneSnapshot,
-            })
-            .returning();
-          if (createdCust) {
-            customerId = createdCust.id;
-            await writeAudit(tx, {
-              businessId: actor.businessId,
-              actorUserId: actor.id,
-              action: "customer.created",
-              entityType: "customer",
-              entityId: createdCust.id,
-              before: null,
-              after: {
-                name: createdCust.name,
-                phoneE164: createdCust.phoneE164,
-              },
-              reason: "Created during manual order entry",
-            });
+
+        let deliveryFeePaise = 0n;
+        let deliveryAreaId: string | null = null;
+
+        if (input.fulfilment === "DELIVERY") {
+          if (input.deliveryAreaId) {
+            const [area] = await tx
+              .select()
+              .from(deliveryAreas)
+              .where(
+                and(
+                  eq(deliveryAreas.id, input.deliveryAreaId),
+                  eq(deliveryAreas.businessId, actor.businessId),
+                ),
+              )
+              .limit(1);
+            if (!area) {
+              throw new AppError(404, "DELIVERY_AREA_NOT_FOUND", "Delivery area not found.");
+            }
+            deliveryAreaId = area.id;
+            deliveryFeePaise = input.deliveryFeePaise ?? area.deliveryFeePaise;
+          } else {
+            deliveryFeePaise = input.deliveryFeePaise ?? 0n;
           }
         }
-      }
 
-      let deliveryFeePaise = 0n;
-      let deliveryAreaId: string | null = null;
-
-      if (input.fulfilment === "DELIVERY") {
-        if (input.deliveryAreaId) {
-          const [area] = await tx
-            .select()
-            .from(deliveryAreas)
-            .where(
-              and(
-                eq(deliveryAreas.id, input.deliveryAreaId),
-                eq(deliveryAreas.businessId, actor.businessId),
-              ),
-            )
-            .limit(1);
-          if (!area) {
-            throw new AppError(404, "DELIVERY_AREA_NOT_FOUND", "Delivery area not found.");
-          }
-          deliveryAreaId = area.id;
-          deliveryFeePaise = input.deliveryFeePaise ?? area.deliveryFeePaise;
-        } else {
-          deliveryFeePaise = input.deliveryFeePaise ?? 0n;
+        if (deliveryFeePaise < 0n) {
+          throw new AppError(400, "INVALID_DELIVERY_FEE", "Delivery fee cannot be negative.");
         }
-      }
 
-      if (deliveryFeePaise < 0n) {
-        throw new AppError(400, "INVALID_DELIVERY_FEE", "Delivery fee cannot be negative.");
-      }
+        const now = new Date();
+        const discountPaise = input.discountPaise ?? 0n;
 
-      const now = new Date();
-      const discountPaise = input.discountPaise ?? 0n;
-
-      const totals = await computeOrderLinesAndTotals(tx, {
-        businessId: actor.businessId,
-        items: input.items,
-        discountPaise,
-        deliveryFeePaise,
-        orderDate: now,
-        actor,
-      });
-
-      const seqRows = await tx.execute<{ seq: string }>(
-        sql`SELECT nextval('order_number_seq')::text AS seq`,
-      );
-      const seq = seqRows[0]?.seq;
-      if (!seq) {
-        throw new AppError(500, "ORDER_SEQUENCE_ERROR", "Could not allocate order number.");
-      }
-      const orderNumber = `AR-${seq}`;
-
-      const paymentState: PaymentState = input.paymentState ?? "UNPAID";
-      const baseNotes = input.notes?.trim() || "";
-      const methodTag =
-        input.paymentMethod && paymentState !== "UNPAID"
-          ? `[Payment method: ${input.paymentMethod}]`
-          : "";
-      const combinedNotes = [baseNotes, methodTag].filter(Boolean).join("\n") || null;
-
-      const [createdOrder] = await tx
-        .insert(orders)
-        .values({
+        const totals = await computeOrderLinesAndTotals(tx, {
           businessId: actor.businessId,
-          orderNumber,
-          channel: input.channel,
-          externalReference: aggregatorRef,
-          customerId,
-          customerNameSnapshot,
-          customerPhoneSnapshot,
-          fulfilment: input.fulfilment,
-          deliveryAddressSnapshot:
-            input.fulfilment === "DELIVERY" ? input.deliveryAddress?.trim() || null : null,
-          deliveryAreaId,
-          status: "NEW",
-          // DEC-18: payments ledger arrives in WP-10; store selected state only for WP-06.
-          paymentState,
-          subtotalPaise: totals.subtotalPaise,
+          items: input.items,
           discountPaise,
           deliveryFeePaise,
-          taxPaise: totals.taxPaise,
-          totalPaise: totals.totalPaise,
-          amountPaidPaise: 0n,
-          notes: combinedNotes,
-          promisedAt: input.promisedAt ? new Date(input.promisedAt) : null,
-          receivedAt: now,
-          createdBy: actor.id,
-          version: 1,
-        })
-        .returning();
+          orderDate: now,
+          actor,
+        });
 
-      if (!createdOrder) {
-        throw new AppError(500, "ORDER_CREATE_FAILED", "Could not create order.");
-      }
+        const seqRows = await tx.execute<{ seq: string }>(
+          sql`SELECT nextval('order_number_seq')::text AS seq`,
+        );
+        const seq = seqRows[0]?.seq;
+        if (!seq) {
+          throw new AppError(500, "ORDER_SEQUENCE_ERROR", "Could not allocate order number.");
+        }
+        const orderNumber = `AR-${seq}`;
 
-      for (const line of totals.computedLines) {
-        const [itemRow] = await tx
-          .insert(orderItems)
+        const paymentState: PaymentState = input.paymentState ?? "UNPAID";
+        const baseNotes = input.notes?.trim() || "";
+        const methodTag =
+          input.paymentMethod && paymentState !== "UNPAID"
+            ? `[Payment method: ${input.paymentMethod}]`
+            : "";
+        const combinedNotes = [baseNotes, methodTag].filter(Boolean).join("\n") || null;
+
+        const [createdOrder] = await tx
+          .insert(orders)
           .values({
-            orderId: createdOrder.id,
-            productId: line.snapshot.productId,
-            productNameSnapshot: line.snapshot.productName,
-            skuSnapshot: line.snapshot.sku,
-            variantId: line.snapshot.variantId,
-            variantNameSnapshot: line.snapshot.variantName,
-            quantity: line.quantity,
-            unitPriceSnapshotPaise: line.snapshot.unitTotalPaise,
-            lineDiscountPaise: line.lineDiscountPaise,
-            taxCategorySnapshot: line.taxCategoryCode,
-            taxRateSnapshotBps: line.taxRateSnapshotBps,
-            lineSubtotalPaise: line.lineSubtotalPaise,
-            stationSnapshot: line.snapshot.station,
-            requiresItemCompletion: line.snapshot.requiresItemCompletion,
-            itemStatus: "PENDING",
-            notes: line.notes,
+            businessId: actor.businessId,
+            orderNumber,
+            channel: input.channel,
+            externalReference: aggregatorRef,
+            customerId,
+            customerNameSnapshot,
+            customerPhoneSnapshot,
+            fulfilment: input.fulfilment,
+            deliveryAddressSnapshot:
+              input.fulfilment === "DELIVERY" ? input.deliveryAddress?.trim() || null : null,
+            deliveryAreaId,
+            status: "NEW",
+            // DEC-18: payments ledger arrives in WP-10; store selected state only for WP-06.
+            paymentState,
+            subtotalPaise: totals.subtotalPaise,
+            discountPaise,
+            deliveryFeePaise,
+            taxPaise: totals.taxPaise,
+            totalPaise: totals.totalPaise,
+            amountPaidPaise: 0n,
+            notes: combinedNotes,
+            promisedAt: input.promisedAt ? new Date(input.promisedAt) : null,
+            receivedAt: now,
+            createdBy: actor.id,
+            version: 1,
           })
-          .returning({ id: orderItems.id });
+          .returning();
 
-        if (!itemRow) {
-          throw new AppError(500, "ORDER_ITEM_CREATE_FAILED", "Could not create order item.");
+        if (!createdOrder) {
+          throw new AppError(500, "ORDER_CREATE_FAILED", "Could not create order.");
         }
 
-        if (line.snapshot.modifiers.length > 0) {
-          await tx.insert(orderItemModifiers).values(
-            line.snapshot.modifiers.map((m) => ({
-              orderItemId: itemRow.id,
-              modifierId: m.modifierId,
-              nameSnapshot: m.name,
-              kind: m.kind,
-              quantity: 1,
-              priceDeltaSnapshotPaise: m.priceDeltaPaise,
-            })),
-          );
+        for (const line of totals.computedLines) {
+          const [itemRow] = await tx
+            .insert(orderItems)
+            .values({
+              orderId: createdOrder.id,
+              productId: line.snapshot.productId,
+              productNameSnapshot: line.snapshot.productName,
+              skuSnapshot: line.snapshot.sku,
+              variantId: line.snapshot.variantId,
+              variantNameSnapshot: line.snapshot.variantName,
+              quantity: line.quantity,
+              unitPriceSnapshotPaise: line.snapshot.unitTotalPaise,
+              lineDiscountPaise: line.lineDiscountPaise,
+              taxCategorySnapshot: line.taxCategoryCode,
+              taxRateSnapshotBps: line.taxRateSnapshotBps,
+              lineSubtotalPaise: line.lineSubtotalPaise,
+              stationSnapshot: line.snapshot.station,
+              requiresItemCompletion: line.snapshot.requiresItemCompletion,
+              itemStatus: "PENDING",
+              notes: line.notes,
+            })
+            .returning({ id: orderItems.id });
+
+          if (!itemRow) {
+            throw new AppError(500, "ORDER_ITEM_CREATE_FAILED", "Could not create order item.");
+          }
+
+          if (line.snapshot.modifiers.length > 0) {
+            await tx.insert(orderItemModifiers).values(
+              line.snapshot.modifiers.map((m) => ({
+                orderItemId: itemRow.id,
+                modifierId: m.modifierId,
+                nameSnapshot: m.name,
+                kind: m.kind,
+                quantity: 1,
+                priceDeltaSnapshotPaise: m.priceDeltaPaise,
+              })),
+            );
+          }
         }
-      }
 
-      await tx.insert(orderStatusEvents).values({
-        orderId: createdOrder.id,
-        fromStatus: null,
-        toStatus: "NEW",
-        changedBy: actor.id,
-        reason: null,
-      });
-
-      if (totals.discountOverrideUsed) {
-        await writeAudit(tx, {
-          businessId: actor.businessId,
-          actorUserId: actor.id,
-          action: "order.discount_override",
-          entityType: "order",
-          entityId: createdOrder.id,
-          before: { maxDiscountPercent: totals.maxDiscountPercentStr },
-          after: {
-            discountPaise: discountPaise.toString(),
-            subtotalPaise: totals.subtotalPaise.toString(),
-          },
-          reason: input.notes?.trim() || "Discount above configured maximum",
-        });
-      }
-
-      if (isAggregatorChannel && aggregatorRef) {
-        const reportedTotal =
-          input.aggregator?.aggregatorReportedTotalPaise !== undefined &&
-          input.aggregator?.aggregatorReportedTotalPaise !== null
-            ? input.aggregator.aggregatorReportedTotalPaise
-            : null;
-        if (reportedTotal !== null && reportedTotal < 0n) {
-          throw new AppError(
-            400,
-            "INVALID_REPORTED_TOTAL",
-            "Aggregator-reported total cannot be negative.",
-          );
-        }
-        const commission = resolveAggregatorCommission({
-          baseTotalPaise: reportedTotal ?? totals.totalPaise,
-          commissionPaise: input.aggregator?.commissionPaise,
-          commissionPercent: input.aggregator?.commissionPercent,
-          commissionBps: input.aggregator?.commissionBps,
-        });
-        const settlementStatus = input.aggregator?.settlementStatus ?? "PENDING";
-
-        await tx.insert(aggregatorOrders).values({
+        await tx.insert(orderStatusEvents).values({
           orderId: createdOrder.id,
-          channel: input.channel,
-          aggregatorOrderRef: aggregatorRef,
-          aggregatorReportedTotalPaise: reportedTotal,
-          commissionPaise: commission.commissionPaise,
-          commissionBps: commission.commissionBps,
-          settlementStatus,
-          createdByManual: true,
+          fromStatus: null,
+          toStatus: "NEW",
+          changedBy: actor.id,
+          reason: null,
         });
-      }
 
-      if (customerId) {
-        await tx
-          .update(customers)
-          .set({ lastOrderAt: now, updatedAt: now })
-          .where(eq(customers.id, customerId));
-      }
+        if (totals.discountOverrideUsed) {
+          await writeAudit(tx, {
+            businessId: actor.businessId,
+            actorUserId: actor.id,
+            action: "order.discount_override",
+            entityType: "order",
+            entityId: createdOrder.id,
+            before: { maxDiscountPercent: totals.maxDiscountPercentStr },
+            after: {
+              discountPaise: discountPaise.toString(),
+              subtotalPaise: totals.subtotalPaise.toString(),
+            },
+            reason: input.notes?.trim() || "Discount above configured maximum",
+          });
+        }
 
-      return { status: 201, body: serializeOrder(createdOrder) };
-    },
-  });
+        if (isAggregatorChannel && aggregatorRef) {
+          const reportedTotal =
+            input.aggregator?.aggregatorReportedTotalPaise !== undefined &&
+            input.aggregator?.aggregatorReportedTotalPaise !== null
+              ? input.aggregator.aggregatorReportedTotalPaise
+              : null;
+          if (reportedTotal !== null && reportedTotal < 0n) {
+            throw new AppError(
+              400,
+              "INVALID_REPORTED_TOTAL",
+              "Aggregator-reported total cannot be negative.",
+            );
+          }
+          const commission = resolveAggregatorCommission({
+            baseTotalPaise: reportedTotal ?? totals.totalPaise,
+            commissionPaise: input.aggregator?.commissionPaise,
+            commissionPercent: input.aggregator?.commissionPercent,
+            commissionBps: input.aggregator?.commissionBps,
+          });
+          const settlementStatus = input.aggregator?.settlementStatus ?? "PENDING";
+
+          await tx.insert(aggregatorOrders).values({
+            orderId: createdOrder.id,
+            channel: input.channel,
+            aggregatorOrderRef: aggregatorRef,
+            aggregatorReportedTotalPaise: reportedTotal,
+            commissionPaise: commission.commissionPaise,
+            commissionBps: commission.commissionBps,
+            settlementStatus,
+            createdByManual: true,
+          });
+        }
+
+        if (customerId) {
+          await tx
+            .update(customers)
+            .set({ lastOrderAt: now, updatedAt: now })
+            .where(eq(customers.id, customerId));
+        }
+
+        return { status: 201, body: serializeOrder(createdOrder) };
+      },
+    });
   } catch (err) {
     if (isAggregatorChannel && aggregatorRef && getPgErrorCode(err) === "23505") {
       const [existing] = await db
