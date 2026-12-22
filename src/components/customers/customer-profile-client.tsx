@@ -27,7 +27,9 @@ export function CustomerProfileClient({
 }: CustomerProfileClientProps) {
   const [customer, setCustomer] = useState(initialCustomer);
   const [name, setName] = useState(initialCustomer.name ?? "");
-  const [phone, setPhone] = useState(initialCustomer.phoneMasked ? "" : (initialCustomer.phone ?? ""));
+  const [phone, setPhone] = useState(
+    initialCustomer.phoneMasked ? "" : (initialCustomer.phone ?? ""),
+  );
   const [notes, setNotes] = useState(initialCustomer.notes ?? "");
   const [editFeedback, setEditFeedback] = useState<Feedback>(null);
 
@@ -194,7 +196,10 @@ export function CustomerProfileClient({
         ) : null}
 
         {canEdit ? (
-          <form onSubmit={handleAddAddress} className="grid gap-3 rounded border p-4 sm:grid-cols-2">
+          <form
+            onSubmit={handleAddAddress}
+            className="grid gap-3 rounded border p-4 sm:grid-cols-2"
+          >
             <div className="space-y-1 sm:col-span-2">
               <label htmlFor="addr-line1" className="block text-sm font-medium">
                 Address line 1

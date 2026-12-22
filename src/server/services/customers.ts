@@ -4,12 +4,7 @@ import { AppError, AuthError } from "@/server/auth/errors";
 import { assertCanManageSetting } from "@/server/auth/policies";
 import { requirePermission, type AuthenticatedUser } from "@/server/auth/session";
 import type { Database } from "@/server/db";
-import {
-  businessSettings,
-  customerAddresses,
-  customers,
-  deliveryAreas,
-} from "@/server/db/schema";
+import { businessSettings, customerAddresses, customers, deliveryAreas } from "@/server/db/schema";
 import { writeAudit } from "./audit";
 
 export type OrderFulfilmentContext = "DELIVERY" | "PICKUP";
@@ -140,7 +135,12 @@ async function loadAddressesByCustomerIds(
     })
     .from(customerAddresses)
     .leftJoin(deliveryAreas, eq(deliveryAreas.id, customerAddresses.deliveryAreaId))
-    .where(sql`${customerAddresses.customerId} IN (${sql.join(customerIds.map((id) => sql`${id}`), sql`, `)})`)
+    .where(
+      sql`${customerAddresses.customerId} IN (${sql.join(
+        customerIds.map((id) => sql`${id}`),
+        sql`, `,
+      )})`,
+    )
     .orderBy(desc(customerAddresses.isDefault), asc(customerAddresses.id));
 
   for (const row of rows) {
@@ -187,10 +187,7 @@ export async function lookupCustomers(
       .select()
       .from(customers)
       .where(
-        and(
-          eq(customers.businessId, actor.businessId),
-          eq(customers.phoneE164, normalizedPhone),
-        ),
+        and(eq(customers.businessId, actor.businessId), eq(customers.phoneE164, normalizedPhone)),
       )
       .limit(limit);
   } else if (options?.query?.trim()) {
@@ -637,9 +634,7 @@ export async function updateDeliveryArea(
       },
     });
 
-    return updated
-      ? { ...updated, deliveryFeePaise: updated.deliveryFeePaise.toString() }
-      : null;
+    return updated ? { ...updated, deliveryFeePaise: updated.deliveryFeePaise.toString() } : null;
   });
 }
 

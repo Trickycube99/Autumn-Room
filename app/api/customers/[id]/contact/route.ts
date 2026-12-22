@@ -6,10 +6,7 @@ import { getCustomerContactStrict } from "@/server/services/customers";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(
-  request: Request,
-  context: { params: Promise<{ id: string }> },
-) {
+export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireUser({ touchActivity: true, request });
     const { id } = await context.params;

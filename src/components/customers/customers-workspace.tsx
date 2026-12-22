@@ -186,7 +186,10 @@ export function CustomersWorkspace({
         <StatusBanner feedback={custFeedback} />
 
         {canEditCustomer ? (
-          <form onSubmit={handleCreateCustomer} className="grid gap-3 rounded border p-4 sm:grid-cols-3">
+          <form
+            onSubmit={handleCreateCustomer}
+            className="grid gap-3 rounded border p-4 sm:grid-cols-3"
+          >
             <div className="space-y-1">
               <label htmlFor="cust-name" className="block text-sm font-medium">
                 Customer name

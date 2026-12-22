@@ -114,7 +114,8 @@ test.describe("WP-02 settings, tax overlap, DEC-03/DEC-05 UI flows", () => {
     await page.getByRole("button", { name: "Create category" }).click();
     await expect(page.getByText("Tax category created.")).toBeVisible();
 
-    // Add initial rate
+    // Add initial rate (explicitly select the category created by this test)
+    await page.getByLabel("Tax category").selectOption({ label: `${taxCode} — E2E Food Tax` });
     await page.getByLabel("Component").fill("CGST");
     await page.getByLabel("Rate (%)").fill("2.50");
     await page.getByLabel("Effective from").fill("2026-04-01");

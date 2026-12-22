@@ -9,11 +9,7 @@ import { getCustomerProfile, listDeliveryAreas } from "@/server/services/custome
 
 export const dynamic = "force-dynamic";
 
-export default async function CustomerDetailPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function CustomerDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { user, reason } = await getCurrentUser();
   if (!user) {
     redirect(reason ? `/sign-in?reason=${reason}` : "/sign-in");

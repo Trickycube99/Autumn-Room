@@ -7,10 +7,7 @@ import { getCustomerProfile, updateCustomer } from "@/server/services/customers"
 
 export const dynamic = "force-dynamic";
 
-export async function GET(
-  request: Request,
-  context: { params: Promise<{ id: string }> },
-) {
+export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireUser({ touchActivity: true, request });
     const { id } = await context.params;
@@ -37,10 +34,7 @@ const patchSchema = z.object({
   notes: z.string().trim().max(1000).nullable().optional(),
 });
 
-export async function PATCH(
-  request: Request,
-  context: { params: Promise<{ id: string }> },
-) {
+export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireUser({ touchActivity: true, request });
     const { id } = await context.params;
