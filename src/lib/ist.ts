@@ -25,6 +25,46 @@ export function toIstDateString(input: Date | string): string {
   return IST_DATE_FORMATTER.format(input);
 }
 
+const IST_DATETIME_FORMATTER = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata",
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+});
+
+const IST_TIME_FORMATTER = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata",
+  hour: "numeric",
+  minute: "2-digit",
+  second: "2-digit",
+  hour12: true,
+});
+
+/**
+ * Formats a UTC Date or ISO string in IST 12-hour format for staff display (PRD 9.9).
+ */
+export function formatIstDateTime(input: Date | string): string {
+  const date = typeof input === "string" ? new Date(input) : input;
+  if (Number.isNaN(date.getTime())) {
+    return "—";
+  }
+  return `${IST_DATETIME_FORMATTER.format(date)} IST`;
+}
+
+/**
+ * Formats a UTC Date or ISO string as IST 12-hour time with seconds (sync indicator).
+ */
+export function formatIstTime(input: Date | string): string {
+  const date = typeof input === "string" ? new Date(input) : input;
+  if (Number.isNaN(date.getTime())) {
+    return "—";
+  }
+  return `${IST_TIME_FORMATTER.format(date)} IST`;
+}
+
 /**
  * Returns the Indian financial year label (April 1 - March 31) for an IST date,
  * e.g. '2026-27' for 2026-12-22 or 2027-03-31, '2027-28' for 2027-04-01.

@@ -53,6 +53,108 @@ export function isPostPrepEditableStatus(status: OrderStatus): boolean {
   return status === "PREPARING" || status === "READY" || status === "DISPATCHED";
 }
 
+export const ORDER_CHANNEL_LABELS: Record<OrderChannel, string> = {
+  PHONE: "PHONE",
+  WHATSAPP: "WHATSAPP",
+  WALK_IN: "WALK-IN",
+  ZOMATO: "ZOMATO",
+  SWIGGY: "SWIGGY",
+  OTHER: "OTHER",
+};
+
+export interface AllowedOrderAction {
+  to: OrderStatus;
+  label: string;
+  requiresReason: boolean;
+  isDestructive: boolean;
+}
+
+/**
+ * Returns status transitions the actor is permitted to execute from `fromStatus`,
+ * reusing the canonical `ALLOWED_ORDER_TRANSITIONS` table and mirroring the exact
+ * permission checks enforced server-side in `transitionOrder` (WP-05).
+ */
+export function getAllowedOrderActions(
+  fromStatus: OrderStatus,
+  permissions: ReadonlySet<string>,
+): AllowedOrderAction[] {
+  const targets = ALLOWED_ORDER_TRANSITIONS[fromStatus];
+  const actions: AllowedOrderAction[] = [];
+
+  for (const to of targets) {
+    const isReopen = fromStatus === "READY" && to === "PREPARING";
+    const isCancel = to === "CANCELLED";
+    const isPostPrepCancel = isCancel && fromStatus === "PREPARING";
+    const isPrePrepCancel = isCancel && (fromStatus === "NEW" || fromStatus === "ACCEPTED");
+
+    if (isReopen) {
+      if (permissions.has("order.reopen")) {
+        actions.push({
+          to,
+          label: "Reopen order",
+          requiresReason: true,
+          isDestructive: false,
+        });
+      }
+    } else if (isPostPrepCancel) {
+      if (permissions.has("order.cancel_post_prep")) {
+        actions.push({
+          to,
+          label: "Cancel order",
+          requiresReason: true,
+          isDestructive: true,
+        });
+      }
+    } else if (isPrePrepCancel) {
+      if (permissions.has("order.cancel_pre_prep")) {
+        actions.push({
+          to,
+          label: "Cancel order",
+          requiresReason: true,
+          isDestructive: true,
+        });
+      }
+    } else if (to === "ACCEPTED") {
+      if (permissions.has("kds.operate")) {
+        actions.push({ to, label: "Accept", requiresReason: false, isDestructive: false });
+      }
+    } else if (to === "PREPARING") {
+      if (permissions.has("kds.operate")) {
+        actions.push({
+          to,
+          label: "Start preparing",
+          requiresReason: false,
+          isDestructive: false,
+        });
+      }
+    } else if (to === "READY") {
+      if (permissions.has("kds.operate")) {
+        actions.push({ to, label: "Mark ready", requiresReason: false, isDestructive: false });
+      }
+    } else if (to === "DISPATCHED") {
+      if (permissions.has("dispatch.operate")) {
+        actions.push({
+          to,
+          label: "Dispatched / Picked up",
+          requiresReason: false,
+          isDestructive: false,
+        });
+      }
+    } else if (to === "COMPLETED") {
+      if (permissions.has("dispatch.operate")) {
+        actions.push({
+          to,
+          label: "Complete order",
+          requiresReason: false,
+          isDestructive: false,
+        });
+      }
+    }
+  }
+
+  return actions;
+}
+
 export function isTerminalStatus(status: OrderStatus): boolean {
   return status === "COMPLETED" || status === "CANCELLED";
 }

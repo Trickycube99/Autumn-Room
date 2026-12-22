@@ -1,10 +1,68 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { ORDER_CHANNELS, ORDER_STATUSES } from "@/lib/order-state";
 import { toErrorResponse } from "@/server/auth/errors";
 import { requireUser } from "@/server/auth/session";
 import { getDb } from "@/server/db";
 import { extractIdempotencyKey } from "@/server/services/idempotency";
+import { listOrders } from "@/server/services/order-queries";
 import { createOrder } from "@/server/services/orders";
+
+const listOrdersQuerySchema = z.object({
+  status: z.enum(["ALL", ...ORDER_STATUSES]).optional(),
+  channel: z.enum(["ALL", ...ORDER_CHANNELS]).optional(),
+  dateFrom: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "dateFrom must be YYYY-MM-DD.")
+    .optional(),
+  dateTo: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "dateTo must be YYYY-MM-DD.")
+    .optional(),
+  q: z.string().trim().max(120).optional(),
+  limit: z.coerce.number().int().min(1).max(500).optional(),
+});
+
+export async function GET(request: Request) {
+  try {
+    const user = await requireUser({ touchActivity: false, request });
+    const url = new URL(request.url);
+    const rawParams = {
+      status: url.searchParams.get("status")?.trim() || undefined,
+      channel: url.searchParams.get("channel")?.trim() || undefined,
+      dateFrom: url.searchParams.get("dateFrom")?.trim() || undefined,
+      dateTo: url.searchParams.get("dateTo")?.trim() || undefined,
+      q: url.searchParams.get("q")?.trim() || undefined,
+      limit: url.searchParams.get("limit")?.trim() || undefined,
+    };
+
+    const parsed = listOrdersQuerySchema.safeParse(rawParams);
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          code: "VALIDATION_ERROR",
+          message: parsed.error.issues[0]?.message ?? "Invalid order filter parameters.",
+        },
+        { status: 400 },
+      );
+    }
+
+    const result = await listOrders(getDb(), user, {
+      status: parsed.data.status ?? "ALL",
+      channel: parsed.data.channel ?? "ALL",
+      dateFrom: parsed.data.dateFrom ?? null,
+      dateTo: parsed.data.dateTo ?? null,
+      q: parsed.data.q ?? null,
+      limit: parsed.data.limit,
+    });
+
+    return NextResponse.json(result);
+  } catch (err) {
+    return toErrorResponse(err);
+  }
+}
 
 const lineSchema = z.object({
   productId: z.string().uuid("Select a valid product."),

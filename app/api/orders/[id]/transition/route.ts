@@ -1,0 +1,61 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { ORDER_STATUSES } from "@/lib/order-state";
+import { toErrorResponse } from "@/server/auth/errors";
+import { requireUser } from "@/server/auth/session";
+import { getDb } from "@/server/db";
+import { getOrderDetail } from "@/server/services/order-queries";
+import { transitionOrder } from "@/server/services/orders";
+
+const paramsSchema = z.object({
+  id: z.string().uuid("Invalid order ID."),
+});
+
+const bodySchema = z.object({
+  to: z.enum(ORDER_STATUSES),
+  reason: z.string().trim().max(500).nullable().optional(),
+  expectedVersion: z.number().int().positive().optional(),
+});
+
+export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
+  try {
+    const user = await requireUser({ touchActivity: true, request });
+    const rawParams = await context.params;
+    const parsedParams = paramsSchema.safeParse(rawParams);
+    if (!parsedParams.success) {
+      return NextResponse.json(
+        { code: "VALIDATION_ERROR", message: "Invalid order ID." },
+        { status: 400 },
+      );
+    }
+
+    const rawBody = await request.json().catch(() => null);
+    const parsedBody = bodySchema.safeParse(rawBody);
+    if (!parsedBody.success) {
+      return NextResponse.json(
+        {
+          code: "VALIDATION_ERROR",
+          message: parsedBody.error.issues[0]?.message ?? "Invalid transition request.",
+        },
+        { status: 400 },
+      );
+    }
+
+    const db = getDb();
+    await transitionOrder(
+      db,
+      parsedParams.data.id,
+      parsedBody.data.to,
+      user,
+      parsedBody.data.reason ?? null,
+      parsedBody.data.expectedVersion !== undefined
+        ? { expectedVersion: parsedBody.data.expectedVersion }
+        : undefined,
+    );
+
+    const detail = await getOrderDetail(db, user, parsedParams.data.id);
+    return NextResponse.json({ order: detail });
+  } catch (err) {
+    return toErrorResponse(err);
+  }
+}
