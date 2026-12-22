@@ -54,6 +54,11 @@ export default async function HomePage() {
               <Link href="/menu">Menu</Link>
             </Button>
           ) : null}
+          {user.permissions.has("customer.view_contact") || user.permissions.has("customer.edit") ? (
+            <Button asChild variant="secondary">
+              <Link href="/customers">Customers</Link>
+            </Button>
+          ) : null}
           {canViewSettings(user) ? (
             <Button asChild variant="secondary">
               <Link href="/settings">Settings & Tax</Link>
