@@ -433,6 +433,63 @@ export const productModifierGroups = pgTable(
   ],
 );
 
+// ---------------------------------------------------------------------------
+// Section 4 (WP-04): Customers, delivery areas, customer addresses
+// ---------------------------------------------------------------------------
+
+export const customers = pgTable(
+  "customers",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id),
+    name: text("name"),
+    phoneE164: text("phone_e164"),
+    notes: text("notes"),
+    isAnonymized: boolean("is_anonymized").notNull().default(false),
+    lastOrderAt: timestamp("last_order_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique("customers_business_phone_unique").on(table.businessId, table.phoneE164),
+    index("customers_name_idx").on(table.businessId, table.name),
+  ],
+);
+
+export const deliveryAreas = pgTable(
+  "delivery_areas",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id),
+    name: text("name").notNull(),
+    deliveryFeePaise: bigint("delivery_fee_paise", { mode: "bigint" })
+      .notNull()
+      .default(sql`0`),
+    isActive: boolean("is_active").notNull().default(true),
+  },
+  (table) => [check("delivery_areas_fee_paise_check", sql`${table.deliveryFeePaise} >= 0`)],
+);
+
+export const customerAddresses = pgTable(
+  "customer_addresses",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id),
+    line1: text("line1").notNull(),
+    line2: text("line2"),
+    landmark: text("landmark"),
+    deliveryAreaId: uuid("delivery_area_id").references(() => deliveryAreas.id),
+    isDefault: boolean("is_default").notNull().default(false),
+  },
+  (table) => [index("customer_addresses_customer_idx").on(table.customerId)],
+);
+
 export type Business = typeof businesses.$inferSelect;
 export type Role = typeof roles.$inferSelect;
 export type User = typeof users.$inferSelect;
@@ -451,3 +508,6 @@ export type ProductVariant = typeof productVariants.$inferSelect;
 export type ModifierGroup = typeof modifierGroups.$inferSelect;
 export type Modifier = typeof modifiers.$inferSelect;
 export type ProductModifierGroup = typeof productModifierGroups.$inferSelect;
+export type Customer = typeof customers.$inferSelect;
+export type DeliveryArea = typeof deliveryAreas.$inferSelect;
+export type CustomerAddress = typeof customerAddresses.$inferSelect;

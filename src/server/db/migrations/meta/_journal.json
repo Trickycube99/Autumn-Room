@@ -50,6 +50,13 @@
       "when": 1797957429666,
       "tag": "0006_modifiers_overlap_constraint",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797957857182,
+      "tag": "0007_customers_delivery_areas",
+      "breakpoints": true
     }
   ]
 }
