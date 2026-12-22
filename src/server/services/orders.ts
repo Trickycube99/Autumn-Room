@@ -1,6 +1,10 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import { multiplyPaiseByBpsHalfUp } from "@/lib/money";
 import {
+  calculateOrderSummary,
+  parsePercentStringToBps,
+} from "@/lib/order-pricing";
+import {
   isOrderTransitionAllowed,
   isPostPrepEditableStatus,
   isPrePrepStatus,
@@ -8,9 +12,9 @@ import {
   type FulfilmentType,
   type OrderChannel,
   type OrderStatus,
+  type PaymentState,
 } from "@/lib/order-state";
 import { normalizePhoneToE164 } from "@/lib/phone";
-import { calculateTax } from "@/lib/tax";
 import { AppError } from "@/server/auth/errors";
 import { requirePermission, type AuthenticatedUser } from "@/server/auth/session";
 import type { Database, DbTransaction } from "@/server/db";
@@ -39,17 +43,22 @@ export interface OrderLineInput {
   notes?: string | null;
 }
 
+export type IntendedPaymentMethod = "CASH" | "UPI" | "CARD" | "ONLINE_AGGREGATOR" | "OTHER";
+
 export interface CreateOrderInput {
   channel: OrderChannel;
   externalReference?: string | null;
   customerId?: string | null;
   customerName?: string | null;
   customerPhone?: string | null;
+  createCustomerIfMissing?: boolean;
   fulfilment: FulfilmentType;
   deliveryAddress?: string | null;
   deliveryAreaId?: string | null;
   deliveryFeePaise?: bigint;
   discountPaise?: bigint;
+  paymentState?: PaymentState;
+  paymentMethod?: IntendedPaymentMethod | null;
   notes?: string | null;
   promisedAt?: string | null;
   items: OrderLineInput[];
@@ -74,15 +83,7 @@ export interface SerializedOrderSummary {
   receivedAt: string;
 }
 
-/**
- * Converts a numeric percent string like "10.00" or "12.5" into integer basis points (1000, 1250)
- * using exact string math (zero floating point).
- */
-export function parsePercentStringToBps(percentStr: string): number {
-  const cleaned = percentStr.trim();
-  const [whole = "0", frac = ""] = cleaned.split(".");
-  return Number(whole) * 100 + Number(frac.padEnd(2, "0").slice(0, 2));
-}
+export { parsePercentStringToBps };
 
 function getPgErrorCode(err: unknown): string | undefined {
   if (!err || typeof err !== "object") return undefined;
@@ -210,11 +211,7 @@ async function computeOrderLinesAndTotals(
       taxCache.set(snapshot.taxCategoryId, taxCat);
     }
 
-    const taxResult = calculateTax(lineSubtotalPaise, taxCat, params.orderDate);
-    const rateSnapshotBps = taxResult.components.reduce((acc, c) => acc + c.rateBps, 0);
-
-    subtotalPaise += lineSubtotalPaise;
-    taxPaise += taxResult.totalTaxPaise;
+    const taxRateSnapshotBps = 0;
 
     computedLines.push({
       snapshot,
@@ -222,11 +219,33 @@ async function computeOrderLinesAndTotals(
       lineDiscountPaise,
       lineSubtotalPaise,
       taxCategoryCode: taxCat.code,
-      taxRateSnapshotBps: rateSnapshotBps,
-      lineTaxPaise: taxResult.totalTaxPaise,
+      taxRateSnapshotBps,
+      lineTaxPaise: 0n,
       notes: item.notes?.trim() || null,
     });
   }
+
+  const lineSummaryPreview = calculateOrderSummary({
+    lines: computedLines.map((line) => ({
+      unitTotalPaise: line.snapshot.unitTotalPaise,
+      quantity: line.quantity,
+      lineDiscountPaise: line.lineDiscountPaise,
+      taxCategory: taxCache.get(line.snapshot.taxCategoryId)!,
+    })),
+    discountPaise: params.discountPaise,
+    deliveryFeePaise: params.deliveryFeePaise,
+    orderDate: params.orderDate,
+  });
+
+  for (let i = 0; i < computedLines.length; i += 1) {
+    const priced = lineSummaryPreview.lines[i];
+    if (priced && computedLines[i]) {
+      computedLines[i]!.taxRateSnapshotBps = priced.taxRateSnapshotBps;
+      computedLines[i]!.lineTaxPaise = priced.lineTaxPaise;
+    }
+  }
+  subtotalPaise = lineSummaryPreview.subtotalPaise;
+  taxPaise = lineSummaryPreview.taxPaise;
 
   if (params.discountPaise < 0n) {
     throw new AppError(400, "INVALID_DISCOUNT", "Order discount cannot be negative.");
@@ -256,7 +275,7 @@ async function computeOrderLinesAndTotals(
     }
   }
 
-  const totalPaise = subtotalPaise - params.discountPaise + params.deliveryFeePaise + taxPaise;
+  const totalPaise = lineSummaryPreview.totalPaise;
 
   return {
     computedLines,
@@ -299,7 +318,7 @@ export async function createOrder(
         }
       }
 
-      const customerId: string | null = input.customerId ?? null;
+      let customerId: string | null = input.customerId ?? null;
       let customerNameSnapshot = input.customerName?.trim() || null;
       let customerPhoneSnapshot: string | null = null;
 
@@ -326,6 +345,50 @@ export async function createOrder(
         }
         customerNameSnapshot = customerNameSnapshot ?? cust.name;
         customerPhoneSnapshot = customerPhoneSnapshot ?? cust.phoneE164;
+      } else if (input.createCustomerIfMissing && (customerPhoneSnapshot || customerNameSnapshot)) {
+        if (customerPhoneSnapshot) {
+          const [existingCust] = await tx
+            .select()
+            .from(customers)
+            .where(
+              and(
+                eq(customers.businessId, actor.businessId),
+                eq(customers.phoneE164, customerPhoneSnapshot),
+              ),
+            )
+            .limit(1);
+          if (existingCust) {
+            customerId = existingCust.id;
+            customerNameSnapshot = customerNameSnapshot ?? existingCust.name;
+          }
+        }
+        if (!customerId) {
+          requirePermission(actor, "customer.edit");
+          const [createdCust] = await tx
+            .insert(customers)
+            .values({
+              businessId: actor.businessId,
+              name: customerNameSnapshot,
+              phoneE164: customerPhoneSnapshot,
+            })
+            .returning();
+          if (createdCust) {
+            customerId = createdCust.id;
+            await writeAudit(tx, {
+              businessId: actor.businessId,
+              actorUserId: actor.id,
+              action: "customer.created",
+              entityType: "customer",
+              entityId: createdCust.id,
+              before: null,
+              after: {
+                name: createdCust.name,
+                phoneE164: createdCust.phoneE164,
+              },
+              reason: "Created during manual order entry",
+            });
+          }
+        }
       }
 
       let deliveryFeePaise = 0n;
@@ -378,6 +441,14 @@ export async function createOrder(
       }
       const orderNumber = `AR-${seq}`;
 
+      const paymentState: PaymentState = input.paymentState ?? "UNPAID";
+      const baseNotes = input.notes?.trim() || "";
+      const methodTag =
+        input.paymentMethod && paymentState !== "UNPAID"
+          ? `[Payment method: ${input.paymentMethod}]`
+          : "";
+      const combinedNotes = [baseNotes, methodTag].filter(Boolean).join("\n") || null;
+
       let createdOrder;
       try {
         [createdOrder] = await tx
@@ -395,14 +466,15 @@ export async function createOrder(
               input.fulfilment === "DELIVERY" ? input.deliveryAddress?.trim() || null : null,
             deliveryAreaId,
             status: "NEW",
-            paymentState: "UNPAID",
+            // DEC-18: payments ledger arrives in WP-10; store selected state only for WP-06.
+            paymentState,
             subtotalPaise: totals.subtotalPaise,
             discountPaise,
             deliveryFeePaise,
             taxPaise: totals.taxPaise,
             totalPaise: totals.totalPaise,
             amountPaidPaise: 0n,
-            notes: input.notes?.trim() || null,
+            notes: combinedNotes,
             promisedAt: input.promisedAt ? new Date(input.promisedAt) : null,
             receivedAt: now,
             createdBy: actor.id,
