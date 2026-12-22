@@ -464,7 +464,9 @@ export function SettingsWorkspace({ initialData, isOwner }: SettingsWorkspacePro
           <div className="space-y-1">
             <label htmlFor="ops-refund" className="block text-sm font-medium">
               Manager refund limit (₹){" "}
-              {!isOwner ? <span className="text-xs text-muted-foreground">(Owner only)</span> : null}
+              {!isOwner ? (
+                <span className="text-xs text-muted-foreground">(Owner only)</span>
+              ) : null}
             </label>
             {isOwner ? (
               <input

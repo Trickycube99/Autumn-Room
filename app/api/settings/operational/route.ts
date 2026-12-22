@@ -6,9 +6,7 @@ import { getDb } from "@/server/db";
 import { updateBusinessSettings } from "@/server/services/settings";
 
 const settingsSchema = z.object({
-  defaultSource: z
-    .enum(["PHONE", "WHATSAPP", "WALK_IN", "ZOMATO", "SWIGGY", "OTHER"])
-    .optional(),
+  defaultSource: z.enum(["PHONE", "WHATSAPP", "WALK_IN", "ZOMATO", "SWIGGY", "OTHER"]).optional(),
   kdsSoundEnabled: z.boolean().optional(),
   maxDiscountPercent: z
     .string()

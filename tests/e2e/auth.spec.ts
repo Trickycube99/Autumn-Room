@@ -95,7 +95,7 @@ test.describe("WP-01 authentication and RBAC flows", () => {
   }) => {
     await page.goto("/sign-in");
     await page.getByLabel("Email address").fill(cashierEmail);
-    await page.getByLabel("Password").fill(testPassword);
+    await page.getByLabel("Password", { exact: true }).fill(testPassword);
     await page.getByRole("button", { name: "Sign in" }).click();
 
     await expect(page.getByText("WP01 cashier")).toBeVisible();

@@ -599,11 +599,7 @@ export interface AddTaxRateInput {
   effectiveTo?: string | null;
 }
 
-export async function addTaxRate(
-  db: Database,
-  actor: AuthenticatedUser,
-  input: AddTaxRateInput,
-) {
+export async function addTaxRate(db: Database, actor: AuthenticatedUser, input: AddTaxRateInput) {
   assertCanManageSetting(actor, "tax_config");
 
   const component = input.component.trim().toUpperCase();

@@ -10,9 +10,18 @@ const dateRe = /^\d{4}-\d{2}-\d{2}$/;
 const rateSchema = z.object({
   taxCategoryId: z.string().uuid("Select a valid tax category."),
   component: z.string().trim().min(1, "Component is required.").max(20),
-  rateBps: z.number().int().min(0, "Rate cannot be negative.").max(10000, "Rate cannot exceed 100%."),
+  rateBps: z
+    .number()
+    .int()
+    .min(0, "Rate cannot be negative.")
+    .max(10000, "Rate cannot exceed 100%."),
   effectiveFrom: z.string().regex(dateRe, "Use YYYY-MM-DD format."),
-  effectiveTo: z.string().regex(dateRe, "Use YYYY-MM-DD format.").or(z.literal("")).nullable().optional(),
+  effectiveTo: z
+    .string()
+    .regex(dateRe, "Use YYYY-MM-DD format.")
+    .or(z.literal(""))
+    .nullable()
+    .optional(),
 });
 
 export async function POST(request: Request) {

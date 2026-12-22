@@ -45,20 +45,12 @@ export function assertCanManageStaff(
   }
 
   if (intent.currentRoleKey && !MANAGER_ALLOWED_TARGET_ROLES.has(intent.currentRoleKey)) {
-    throw new AuthError(
-      403,
-      "FORBIDDEN",
-      "Managers cannot modify Owner or Manager accounts.",
-    );
+    throw new AuthError(403, "FORBIDDEN", "Managers cannot modify Owner or Manager accounts.");
   }
 
   if (intent.action === "assign_role") {
     if (!intent.targetRoleKey || !MANAGER_ALLOWED_TARGET_ROLES.has(intent.targetRoleKey)) {
-      throw new AuthError(
-        403,
-        "FORBIDDEN",
-        "Managers cannot assign Owner or Manager roles.",
-      );
+      throw new AuthError(403, "FORBIDDEN", "Managers cannot assign Owner or Manager roles.");
     }
     return;
   }
