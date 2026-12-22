@@ -305,6 +305,37 @@ export const invoiceSequences = pgTable(
   ],
 );
 
+export const invoices = pgTable(
+  "invoices",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id),
+    invoiceNumber: text("invoice_number").notNull(),
+    financialYear: text("financial_year").notNull(),
+    sequenceNo: bigint("sequence_no", { mode: "bigint" }).notNull(),
+    status: text("status").notNull().default("ISSUED"),
+    issuedAt: timestamp("issued_at", { withTimezone: true }).notNull().defaultNow(),
+    voidedAt: timestamp("voided_at", { withTimezone: true }),
+    voidReason: text("void_reason"),
+    snapshotJson: jsonb("snapshot_json").notNull(),
+  },
+  (table) => [
+    unique("invoices_invoice_number_unique").on(table.invoiceNumber),
+    unique("invoices_business_fy_seq_unique").on(
+      table.businessId,
+      table.financialYear,
+      table.sequenceNo,
+    ),
+    check("invoices_status_check", sql`${table.status} IN ('ISSUED','VOID')`),
+    index("invoices_order_idx").on(table.orderId),
+  ],
+);
+
 // ---------------------------------------------------------------------------
 // Section 3 (WP-03): Products, variants, modifier groups, modifiers
 // ---------------------------------------------------------------------------
@@ -716,7 +747,84 @@ export const aggregatorOrders = pgTable(
   ],
 );
 
+// ---------------------------------------------------------------------------
+// Section 7 (WP-10): Payments and refunds (append-only ledgers)
+// ---------------------------------------------------------------------------
+
+export const paymentMethodEnum = pgEnum("payment_method", [
+  "CASH",
+  "UPI",
+  "CARD",
+  "ONLINE_AGGREGATOR",
+  "OTHER",
+]);
+
+export const payments = pgTable(
+  "payments",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id),
+    method: paymentMethodEnum("method").notNull(),
+    amountPaise: bigint("amount_paise", { mode: "bigint" }).notNull(),
+    reference: text("reference"),
+    idempotencyKey: text("idempotency_key"),
+    /** Nullable until `cash_sessions` table is added in WP-15 (DEC-26). */
+    cashSessionId: uuid("cash_session_id"),
+    recordedBy: uuid("recorded_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique("payments_business_idempotency_unique").on(table.businessId, table.idempotencyKey),
+    check("payments_amount_paise_check", sql`${table.amountPaise} > 0`),
+    index("payments_order_idx").on(table.orderId, table.createdAt),
+  ],
+);
+
+export const refunds = pgTable(
+  "refunds",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id),
+    originalPaymentId: uuid("original_payment_id").references(() => payments.id),
+    amountPaise: bigint("amount_paise", { mode: "bigint" }).notNull(),
+    method: paymentMethodEnum("method").notNull(),
+    reason: text("reason").notNull(),
+    approvedBy: uuid("approved_by").references(() => users.id),
+    /** Nullable until `cash_sessions` table is added in WP-15 (DEC-26). */
+    cashSessionId: uuid("cash_session_id"),
+    issuedBy: uuid("issued_by")
+      .notNull()
+      .references(() => users.id),
+    idempotencyKey: text("idempotency_key"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique("refunds_business_idempotency_unique").on(table.businessId, table.idempotencyKey),
+    check("refunds_amount_paise_check", sql`${table.amountPaise} > 0`),
+    check(
+      "refunds_original_payment_or_cash_check",
+      sql`${table.originalPaymentId} IS NOT NULL OR ${table.method} = 'CASH'`,
+    ),
+    index("refunds_order_idx").on(table.orderId, table.createdAt),
+  ],
+);
+
 export type Business = typeof businesses.$inferSelect;
+export type Invoice = typeof invoices.$inferSelect;
+export type Payment = typeof payments.$inferSelect;
+export type Refund = typeof refunds.$inferSelect;
 export type Role = typeof roles.$inferSelect;
 export type User = typeof users.$inferSelect;
 export type Permission = typeof permissions.$inferSelect;
