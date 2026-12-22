@@ -15,6 +15,7 @@ const bodySchema = z.object({
   to: z.enum(ORDER_STATUSES),
   reason: z.string().trim().max(500).nullable().optional(),
   expectedVersion: z.number().int().positive().optional(),
+  managerConfirmed: z.boolean().optional(),
 });
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
@@ -48,9 +49,14 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       parsedBody.data.to,
       user,
       parsedBody.data.reason ?? null,
-      parsedBody.data.expectedVersion !== undefined
-        ? { expectedVersion: parsedBody.data.expectedVersion }
-        : undefined,
+      {
+        ...(parsedBody.data.expectedVersion !== undefined
+          ? { expectedVersion: parsedBody.data.expectedVersion }
+          : {}),
+        ...(parsedBody.data.managerConfirmed !== undefined
+          ? { managerConfirmed: parsedBody.data.managerConfirmed }
+          : {}),
+      },
     );
 
     const detail = await getOrderDetail(db, user, parsedParams.data.id);

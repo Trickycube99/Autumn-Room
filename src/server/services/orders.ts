@@ -715,7 +715,7 @@ export async function transitionOrder(
   to: OrderStatus,
   actor: AuthenticatedUser,
   reason?: string | null,
-  options?: { expectedVersion?: number },
+  options?: { expectedVersion?: number; managerConfirmed?: boolean },
 ): Promise<SerializedOrderSummary> {
   const trimmedReason = reason?.trim() || null;
 
@@ -777,6 +777,49 @@ export async function transitionOrder(
       requirePermission(actor, "dispatch.operate");
     }
 
+    // KDS-04: Order cannot become READY until all `requires_item_completion` items are PREPARED.
+    if (to === "READY") {
+      const pendingItems = await tx
+        .select({ id: orderItems.id, productName: orderItems.productNameSnapshot })
+        .from(orderItems)
+        .where(
+          and(
+            eq(orderItems.orderId, orderId),
+            eq(orderItems.requiresItemCompletion, true),
+            sql`${orderItems.itemStatus} <> 'PREPARED'`,
+          ),
+        );
+      if (pendingItems.length > 0) {
+        throw new AppError(
+          409,
+          "ITEMS_NOT_PREPARED",
+          `Mark all required items prepared first (${pendingItems.length} remaining).`,
+          { pendingItemIds: pendingItems.map((p) => p.id) },
+        );
+      }
+    }
+
+    // PRD 5.1 / DEC-25: Non-PAID completion requires Manager/Owner confirmation + reason + audit.
+    let unpaidCompletionOverride = false;
+    if (to === "COMPLETED" && current.paymentState !== "PAID") {
+      const hasOverridePerm = actor.permissions.has("order.cancel_post_prep");
+      if (!hasOverridePerm) {
+        throw new AppError(
+          403,
+          "FORBIDDEN",
+          "Manager confirmation is required to complete an unpaid order.",
+        );
+      }
+      if (!options?.managerConfirmed || !trimmedReason) {
+        throw new AppError(
+          400,
+          "UNPAID_CONFIRMATION_REQUIRED",
+          "Order is not PAID. Manager confirmation and a reason are required to complete it.",
+        );
+      }
+      unpaidCompletionOverride = true;
+    }
+
     const now = new Date();
     const timestampPatch: Partial<typeof orders.$inferInsert> = {};
     if (to === "ACCEPTED") timestampPatch.acceptedAt = now;
@@ -823,6 +866,17 @@ export async function transitionOrder(
         entityId: updated.id,
         before: { status: from, version: current.version },
         after: { status: to, version: updated.version },
+        reason: trimmedReason,
+      });
+    } else if (unpaidCompletionOverride) {
+      await writeAudit(tx, {
+        businessId: actor.businessId,
+        actorUserId: actor.id,
+        action: "order.completed_unpaid_override",
+        entityType: "order",
+        entityId: updated.id,
+        before: { status: from, paymentState: current.paymentState, version: current.version },
+        after: { status: to, paymentState: current.paymentState, version: updated.version },
         reason: trimmedReason,
       });
     }
