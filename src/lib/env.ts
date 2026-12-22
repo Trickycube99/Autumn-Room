@@ -60,6 +60,10 @@ export function getSessionSigningSecret(): string {
   return secret;
 }
 
+export function isTrustedDeviceSessionEnabled(): boolean {
+  return process.env.TRUSTED_DEVICE_SESSION_ENABLED?.trim().toLowerCase() === "true";
+}
+
 export function parseServerEnv(raw: NodeJS.ProcessEnv = process.env): ServerEnv {
   return serverEnvSchema.parse({
     DATABASE_URL: raw.DATABASE_URL?.trim() || undefined,

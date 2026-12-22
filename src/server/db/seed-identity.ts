@@ -6,7 +6,7 @@ import {
   type SystemRoleKey,
 } from "@/lib/permissions";
 import type { Database } from "./index";
-import { businesses, permissions, rolePermissions, roles } from "./schema";
+import { businesses, businessSettings, permissions, rolePermissions, roles } from "./schema";
 
 export const DEFAULT_BUSINESS_ID = "00000000-0000-4000-8000-000000000001";
 
@@ -43,6 +43,20 @@ export async function seedIdentity(db: Database): Promise<SeedIdentityResult> {
     if (!business) {
       throw new Error("Failed to ensure default business row exists");
     }
+
+    await tx
+      .insert(businessSettings)
+      .values({
+        businessId: business.id,
+        defaultSource: "WALK_IN",
+        kdsSoundEnabled: false,
+        stockDeductionPoint: "ACCEPTED",
+        negativeStockPolicy: "WARN_OVERRIDE",
+        managerRefundLimitPaise: 50000n,
+        maxDiscountPercent: "10.00",
+        customerRetentionMonths: 24,
+      })
+      .onConflictDoNothing({ target: businessSettings.businessId });
 
     for (const def of PERMISSION_DEFINITIONS) {
       await tx
