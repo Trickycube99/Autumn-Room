@@ -8,6 +8,20 @@
       "when": 1797955200000,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797956014750,
+      "tag": "0001_identity_rbac_audit",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797956022941,
+      "tag": "0002_audit_logs_append_only_trigger",
+      "breakpoints": true
     }
   ]
 }

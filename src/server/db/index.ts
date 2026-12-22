@@ -26,6 +26,10 @@ export function getDb() {
   return drizzleInstance;
 }
 
+export type Database = ReturnType<typeof getDb>;
+export type DbTransaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
+export type DbOrTx = Database | DbTransaction;
+
 export type DbPingResult =
   { status: "up"; latencyMs: number } | { status: "down"; latencyMs: number };
 

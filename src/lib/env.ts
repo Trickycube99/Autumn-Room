@@ -28,6 +28,38 @@ export function getSentryDsn(): string | undefined {
   return candidate.length > 0 ? candidate : undefined;
 }
 
+export function getSupabaseUrl(): string {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  if (!url) {
+    throw new Error("NEXT_PUBLIC_SUPABASE_URL is not configured");
+  }
+  return url;
+}
+
+export function getSupabaseAnonKey(): string {
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
+  if (!key) {
+    throw new Error("NEXT_PUBLIC_SUPABASE_ANON_KEY is not configured");
+  }
+  return key;
+}
+
+export function getSupabaseServiceRoleKey(): string {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (!key) {
+    throw new Error("SUPABASE_SERVICE_ROLE_KEY is not configured");
+  }
+  return key;
+}
+
+export function getSessionSigningSecret(): string {
+  const secret = process.env.SESSION_SIGNING_SECRET?.trim();
+  if (!secret || secret.length < 16) {
+    throw new Error("SESSION_SIGNING_SECRET must be set (minimum 16 characters)");
+  }
+  return secret;
+}
+
 export function parseServerEnv(raw: NodeJS.ProcessEnv = process.env): ServerEnv {
   return serverEnvSchema.parse({
     DATABASE_URL: raw.DATABASE_URL?.trim() || undefined,

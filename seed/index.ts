@@ -1,19 +1,35 @@
-import "dotenv/config";
+import { config } from "dotenv";
+import path from "path";
+import { closeDatabase, getDb } from "@/server/db";
+import { seedIdentity } from "@/server/db/seed-identity";
+
+config({ path: path.resolve(process.cwd(), ".env.local") });
+config();
 
 /**
- * Seed command stub for WP-00.
+ * Idempotent seed entrypoint.
  *
- * Full idempotent demo seed driven by `seed/demo-orders.json` is implemented
- * across WP-01 (roles/permissions), WP-12 (unit conversions), and WP-20.
+ * WP-01 seeds the default business, all PRD 4.2 permissions, the 5 system roles,
+ * and default PRD 4.3 role-to-permission mappings.
+ * Later packages add unit conversions (WP-12) and full demo fixtures (WP-20).
  */
 async function main() {
-  console.log(
-    JSON.stringify({
-      level: "info",
-      event: "db.seed.stub",
-      message: "No seed data defined in WP-00. Later packages populate this script.",
-    }),
-  );
+  const db = getDb();
+  try {
+    const result = await seedIdentity(db);
+    console.log(
+      JSON.stringify({
+        level: "info",
+        event: "db.seed.complete",
+        businessId: result.businessId,
+        permissionCount: result.permissionCount,
+        roleCount: Object.keys(result.roleIds).length,
+        rolePermissionCount: result.rolePermissionCount,
+      }),
+    );
+  } finally {
+    await closeDatabase();
+  }
 }
 
 main().catch((err: unknown) => {
