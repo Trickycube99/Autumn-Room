@@ -69,29 +69,35 @@ export async function getDispatchOrders(
 ): Promise<DispatchOrdersResponseDTO> {
   requirePermission(actor, "dispatch.operate");
 
+  // Fetch the most recent READY/DISPATCHED orders (up to 500), displayed oldest-ready-first.
   const rows = await db.execute<DispatchRow>(sql`
-    SELECT
-      v.id,
-      v.order_number,
-      v.channel,
-      v.aggregator_ref,
-      v.fulfilment,
-      v.status,
-      v.customer_name_snapshot,
-      CASE WHEN v.fulfilment = 'DELIVERY' THEN v.customer_phone_snapshot ELSE NULL END AS delivery_phone,
-      CASE WHEN v.fulfilment = 'DELIVERY' THEN v.delivery_address_snapshot ELSE NULL END AS delivery_address,
-      CASE WHEN v.fulfilment = 'DELIVERY' THEN v.delivery_area_name ELSE NULL END AS delivery_area_name,
-      v.payment_state,
-      v.item_count,
-      v.age_minutes,
-      v.ready_at,
-      v.dispatched_at,
-      v.version
-    FROM public.v_order_list v
-    WHERE v.business_id = ${actor.businessId}::uuid
-      AND v.status IN ('READY', 'DISPATCHED')
-    ORDER BY v.ready_at ASC NULLS LAST, v.received_at ASC
-    LIMIT 200
+    SELECT *
+    FROM (
+      SELECT
+        v.id,
+        v.order_number,
+        v.channel,
+        v.aggregator_ref,
+        v.fulfilment,
+        v.status,
+        v.customer_name_snapshot,
+        CASE WHEN v.fulfilment = 'DELIVERY' THEN v.customer_phone_snapshot ELSE NULL END AS delivery_phone,
+        CASE WHEN v.fulfilment = 'DELIVERY' THEN v.delivery_address_snapshot ELSE NULL END AS delivery_address,
+        CASE WHEN v.fulfilment = 'DELIVERY' THEN v.delivery_area_name ELSE NULL END AS delivery_area_name,
+        v.payment_state,
+        v.item_count,
+        v.age_minutes,
+        v.ready_at,
+        v.dispatched_at,
+        v.received_at,
+        v.version
+      FROM public.v_order_list v
+      WHERE v.business_id = ${actor.businessId}::uuid
+        AND v.status IN ('READY', 'DISPATCHED')
+      ORDER BY v.ready_at DESC NULLS LAST, v.received_at DESC
+      LIMIT 500
+    ) latest
+    ORDER BY latest.ready_at ASC NULLS LAST, latest.received_at ASC
   `);
 
   const orders: DispatchOrderDTO[] = rows.map((row) => {

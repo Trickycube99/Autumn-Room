@@ -3,7 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { MapPin, Phone, RefreshCw } from "lucide-react";
-import { ChannelBadge, OrderStatusBadge, PaymentStateBadge } from "@/components/orders/order-badges";
+import {
+  ChannelBadge,
+  OrderStatusBadge,
+  PaymentStateBadge,
+} from "@/components/orders/order-badges";
 import { Button } from "@/components/ui/button";
 import { formatIstTime } from "@/lib/ist";
 import { getSupabaseBrowserClient } from "@/lib/supabase-browser";

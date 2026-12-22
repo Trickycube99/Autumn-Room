@@ -94,12 +94,18 @@ export async function getKdsTickets(
 ): Promise<KdsTicketsResponseDTO> {
   requirePermission(actor, "kds.operate");
 
+  // Fetch the most recent active tickets (up to 500), then display oldest-first so fresh
+  // orders are never silently hidden behind older accumulated tickets.
   const rows = await db.execute<VKdsTicketRow>(sql`
-    SELECT v.*
-    FROM public.v_kds_tickets v
-    WHERE v.business_id = ${actor.businessId}::uuid
-    ORDER BY v.received_at ASC, v.order_number ASC
-    LIMIT 200
+    SELECT *
+    FROM (
+      SELECT v.*
+      FROM public.v_kds_tickets v
+      WHERE v.business_id = ${actor.businessId}::uuid
+      ORDER BY v.received_at DESC, v.order_number DESC
+      LIMIT 500
+    ) latest
+    ORDER BY latest.received_at ASC, latest.order_number ASC
   `);
 
   const orderIds = rows.map((r) => r.id);

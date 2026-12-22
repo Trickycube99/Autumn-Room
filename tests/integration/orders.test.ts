@@ -10,6 +10,7 @@ import { closeDatabase, getDb } from "@/server/db";
 import { auditLogs, orderItems, orders, orderStatusEvents, users } from "@/server/db/schema";
 import { DEFAULT_BUSINESS_ID, seedIdentity } from "@/server/db/seed-identity";
 import { createCustomer, getCustomerProfile } from "@/server/services/customers";
+import { markOrderItemPrepared } from "@/server/services/kds";
 import { createCategory, createProduct, updateProduct } from "@/server/services/menu";
 import { orderHooks } from "@/server/services/order-hooks";
 import {
@@ -202,6 +203,7 @@ describeDb("WP-05 DB integration: order core, state machine, concurrency, DEC-12
         channel: "WHATSAPP",
         fulfilment: "DELIVERY",
         deliveryAddress: "12 Maple Street",
+        paymentState: "PAID",
         items: [{ productId: availableProductId, quantity: 1 }],
       },
       cashier,
@@ -223,6 +225,14 @@ describeDb("WP-05 DB integration: order core, state machine, concurrency, DEC-12
 
     const prep = await transitionOrder(db, order.id, "PREPARING", kitchen);
     expect(prep.status).toBe("PREPARING");
+
+    // KDS-04 (WP-09): mark required item prepared before transitioning to READY
+    const [reqLine] = await db
+      .select({ id: orderItems.id })
+      .from(orderItems)
+      .where(eq(orderItems.orderId, order.id))
+      .limit(1);
+    await markOrderItemPrepared(db, kitchen, order.id, reqLine!.id, true);
 
     const ready = await transitionOrder(db, order.id, "READY", kitchen);
     expect(ready.status).toBe("READY");

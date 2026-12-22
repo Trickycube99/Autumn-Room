@@ -24,7 +24,10 @@ export async function POST(
     const parsedParams = paramsSchema.safeParse(rawParams);
     if (!parsedParams.success) {
       return NextResponse.json(
-        { code: "VALIDATION_ERROR", message: parsedParams.error.issues[0]?.message ?? "Invalid IDs." },
+        {
+          code: "VALIDATION_ERROR",
+          message: parsedParams.error.issues[0]?.message ?? "Invalid IDs.",
+        },
         { status: 400 },
       );
     }
