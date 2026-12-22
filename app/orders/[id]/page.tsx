@@ -10,11 +10,7 @@ export const dynamic = "force-dynamic";
 
 const idSchema = z.string().uuid();
 
-export default async function OrderDetailPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { user } = await getCurrentUser();
   if (!user) {
     redirect("/sign-in");

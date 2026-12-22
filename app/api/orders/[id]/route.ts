@@ -16,7 +16,10 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     const parsed = paramsSchema.safeParse(rawParams);
     if (!parsed.success) {
       return NextResponse.json(
-        { code: "VALIDATION_ERROR", message: parsed.error.issues[0]?.message ?? "Invalid order ID." },
+        {
+          code: "VALIDATION_ERROR",
+          message: parsed.error.issues[0]?.message ?? "Invalid order ID.",
+        },
         { status: 400 },
       );
     }

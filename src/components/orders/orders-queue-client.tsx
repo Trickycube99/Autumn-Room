@@ -20,12 +20,7 @@ import type {
   OrderListItemDTO,
   OrderListResponseDTO,
 } from "@/server/services/order-queries";
-import {
-  ChannelBadge,
-  OrderAgeBadge,
-  OrderStatusBadge,
-  PaymentStateBadge,
-} from "./order-badges";
+import { ChannelBadge, OrderAgeBadge, OrderStatusBadge, PaymentStateBadge } from "./order-badges";
 import { OrderDetailPanel } from "./order-detail-panel";
 
 type ConnectionMode = "CONNECTING" | "LIVE" | "POLLING";
@@ -109,8 +104,7 @@ export function OrdersQueueClient({
           signal: controller.signal,
         });
         const payload = (await response.json().catch(() => null)) as
-          | (OrderListResponseDTO & { message?: string })
-          | null;
+          (OrderListResponseDTO & { message?: string }) | null;
 
         if (!response.ok || !payload || !Array.isArray(payload.orders)) {
           setErrorMsg(payload?.message ?? "Failed to load orders.");

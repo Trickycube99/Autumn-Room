@@ -7,12 +7,7 @@ import { formatIstDateTime } from "@/lib/ist";
 import { formatInr } from "@/lib/money";
 import type { AllowedOrderAction } from "@/lib/order-state";
 import type { OrderDetailDTO } from "@/server/services/order-queries";
-import {
-  ChannelBadge,
-  OrderAgeBadge,
-  OrderStatusBadge,
-  PaymentStateBadge,
-} from "./order-badges";
+import { ChannelBadge, OrderAgeBadge, OrderStatusBadge, PaymentStateBadge } from "./order-badges";
 
 interface OrderDetailPanelProps {
   order: OrderDetailDTO;
@@ -234,7 +229,9 @@ export function OrderDetailPanel({
                 <span className="text-foreground">
                   {order.deliveryAddress ?? order.deliveryAreaName ?? "—"}
                 </span>
-                {order.deliveryAddress && order.deliveryAreaName ? ` (${order.deliveryAreaName})` : ""}
+                {order.deliveryAddress && order.deliveryAreaName
+                  ? ` (${order.deliveryAreaName})`
+                  : ""}
                 {order.addressMasked ? <span className="ml-1">(masked)</span> : null}
               </p>
             ) : null}
@@ -293,9 +290,7 @@ export function OrderDetailPanel({
                       {order.canViewFinancial &&
                       mod.priceDeltaPaise !== undefined &&
                       BigInt(mod.priceDeltaPaise) !== 0n ? (
-                        <span className="font-mono">
-                          +{formatInr(BigInt(mod.priceDeltaPaise))}
-                        </span>
+                        <span className="font-mono">+{formatInr(BigInt(mod.priceDeltaPaise))}</span>
                       ) : null}
                     </li>
                   ))}
@@ -389,11 +384,16 @@ export function OrderDetailPanel({
             Audit History
           </h3>
           {order.auditHistory.length === 0 ? (
-            <p className="text-xs text-muted-foreground">No audit events recorded for this order.</p>
+            <p className="text-xs text-muted-foreground">
+              No audit events recorded for this order.
+            </p>
           ) : (
             <ul className="space-y-2 rounded-md border border-border bg-card p-3 text-xs">
               {order.auditHistory.map((entry) => (
-                <li key={entry.id} className="space-y-0.5 border-b border-border pb-2 last:border-b-0 last:pb-0">
+                <li
+                  key={entry.id}
+                  className="space-y-0.5 border-b border-border pb-2 last:border-b-0 last:pb-0"
+                >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-mono font-semibold text-foreground">{entry.action}</span>
                     <span className="text-muted-foreground">
