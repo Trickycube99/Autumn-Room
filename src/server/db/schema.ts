@@ -8,6 +8,7 @@ import {
   integer,
   jsonb,
   numeric,
+  pgEnum,
   pgTable,
   primaryKey,
   smallint,
@@ -490,6 +491,227 @@ export const customerAddresses = pgTable(
   (table) => [index("customer_addresses_customer_idx").on(table.customerId)],
 );
 
+// ---------------------------------------------------------------------------
+// Section 5 & 6 (WP-05): Orders, items, modifiers, status events, aggregators
+// ---------------------------------------------------------------------------
+
+export const orderStatusEnum = pgEnum("order_status", [
+  "NEW",
+  "ACCEPTED",
+  "PREPARING",
+  "READY",
+  "DISPATCHED",
+  "COMPLETED",
+  "CANCELLED",
+]);
+
+export const orderChannelEnum = pgEnum("order_channel", [
+  "PHONE",
+  "WHATSAPP",
+  "WALK_IN",
+  "ZOMATO",
+  "SWIGGY",
+  "OTHER",
+]);
+
+export const fulfilmentTypeEnum = pgEnum("fulfilment_type", ["PICKUP", "DELIVERY"]);
+
+export const paymentStateEnum = pgEnum("payment_state", ["UNPAID", "PARTIAL", "PAID"]);
+
+export const orders = pgTable(
+  "orders",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id),
+    orderNumber: text("order_number").notNull(),
+    channel: orderChannelEnum("channel").notNull(),
+    externalReference: text("external_reference"),
+    customerId: uuid("customer_id").references(() => customers.id),
+    customerNameSnapshot: text("customer_name_snapshot"),
+    customerPhoneSnapshot: text("customer_phone_snapshot"),
+    fulfilment: fulfilmentTypeEnum("fulfilment").notNull(),
+    deliveryAddressSnapshot: text("delivery_address_snapshot"),
+    deliveryAreaId: uuid("delivery_area_id").references(() => deliveryAreas.id),
+    status: orderStatusEnum("status").notNull().default("NEW"),
+    paymentState: paymentStateEnum("payment_state").notNull().default("UNPAID"),
+    subtotalPaise: bigint("subtotal_paise", { mode: "bigint" })
+      .notNull()
+      .default(sql`0`),
+    discountPaise: bigint("discount_paise", { mode: "bigint" })
+      .notNull()
+      .default(sql`0`),
+    deliveryFeePaise: bigint("delivery_fee_paise", { mode: "bigint" })
+      .notNull()
+      .default(sql`0`),
+    taxPaise: bigint("tax_paise", { mode: "bigint" })
+      .notNull()
+      .default(sql`0`),
+    totalPaise: bigint("total_paise", { mode: "bigint" })
+      .notNull()
+      .default(sql`0`),
+    amountPaidPaise: bigint("amount_paid_paise", { mode: "bigint" })
+      .notNull()
+      .default(sql`0`),
+    notes: text("notes"),
+    promisedAt: timestamp("promised_at", { withTimezone: true }),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    prepStartedAt: timestamp("prep_started_at", { withTimezone: true }),
+    readyAt: timestamp("ready_at", { withTimezone: true }),
+    dispatchedAt: timestamp("dispatched_at", { withTimezone: true }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    version: integer("version").notNull().default(1),
+  },
+  (table) => [
+    unique("orders_business_order_number_unique").on(table.businessId, table.orderNumber),
+    unique("orders_channel_external_ref_unique").on(table.channel, table.externalReference),
+    check("orders_subtotal_paise_check", sql`${table.subtotalPaise} >= 0`),
+    check("orders_discount_paise_check", sql`${table.discountPaise} >= 0`),
+    check("orders_delivery_fee_paise_check", sql`${table.deliveryFeePaise} >= 0`),
+    check("orders_tax_paise_check", sql`${table.taxPaise} >= 0`),
+    check("orders_total_paise_check", sql`${table.totalPaise} >= 0`),
+    check("orders_amount_paid_paise_check", sql`${table.amountPaidPaise} >= 0`),
+    check(
+      "orders_total_balance_check",
+      sql`${table.totalPaise} = ${table.subtotalPaise} - ${table.discountPaise} + ${table.deliveryFeePaise} + ${table.taxPaise}`,
+    ),
+    check(
+      "orders_delivery_location_check",
+      sql`${table.fulfilment} <> 'DELIVERY' OR ${table.deliveryAddressSnapshot} IS NOT NULL OR ${table.deliveryAreaId} IS NOT NULL`,
+    ),
+    index("orders_status_idx").on(table.businessId, table.status, table.receivedAt),
+    index("orders_channel_idx").on(table.businessId, table.channel, table.receivedAt),
+    index("orders_phone_idx").on(table.businessId, table.customerPhoneSnapshot),
+  ],
+);
+
+export const orderItems = pgTable(
+  "order_items",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id),
+    productId: uuid("product_id").references(() => products.id),
+    productNameSnapshot: text("product_name_snapshot").notNull(),
+    skuSnapshot: text("sku_snapshot"),
+    variantId: uuid("variant_id").references(() => productVariants.id),
+    variantNameSnapshot: text("variant_name_snapshot"),
+    quantity: integer("quantity").notNull(),
+    unitPriceSnapshotPaise: bigint("unit_price_snapshot_paise", { mode: "bigint" }).notNull(),
+    lineDiscountPaise: bigint("line_discount_paise", { mode: "bigint" })
+      .notNull()
+      .default(sql`0`),
+    taxCategorySnapshot: text("tax_category_snapshot").notNull(),
+    taxRateSnapshotBps: integer("tax_rate_snapshot_bps").notNull(),
+    lineSubtotalPaise: bigint("line_subtotal_paise", { mode: "bigint" }).notNull(),
+    stationSnapshot: text("station_snapshot"),
+    requiresItemCompletion: boolean("requires_item_completion").notNull().default(false),
+    itemStatus: text("item_status").notNull().default("PENDING"),
+    preparedAt: timestamp("prepared_at", { withTimezone: true }),
+    notes: text("notes"),
+    /** Nullable until WP-12 creates `recipes` and adds the FK (DEC-13). */
+    recipeId: uuid("recipe_id"),
+    costSnapshotPaise: bigint("cost_snapshot_paise", { mode: "bigint" }),
+  },
+  (table) => [
+    check("order_items_quantity_check", sql`${table.quantity} > 0`),
+    check("order_items_unit_price_check", sql`${table.unitPriceSnapshotPaise} >= 0`),
+    check("order_items_line_discount_check", sql`${table.lineDiscountPaise} >= 0`),
+    check("order_items_line_subtotal_check", sql`${table.lineSubtotalPaise} >= 0`),
+    check("order_items_item_status_check", sql`${table.itemStatus} IN ('PENDING','PREPARED')`),
+    check(
+      "order_items_subtotal_balance_check",
+      sql`${table.lineSubtotalPaise} = ${table.unitPriceSnapshotPaise} * ${table.quantity} - ${table.lineDiscountPaise}`,
+    ),
+    index("order_items_order_idx").on(table.orderId),
+  ],
+);
+
+export const orderItemModifiers = pgTable("order_item_modifiers", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  orderItemId: uuid("order_item_id")
+    .notNull()
+    .references(() => orderItems.id),
+  modifierId: uuid("modifier_id").references(() => modifiers.id),
+  nameSnapshot: text("name_snapshot").notNull(),
+  kind: text("kind").notNull(),
+  quantity: integer("quantity").notNull().default(1),
+  priceDeltaSnapshotPaise: bigint("price_delta_snapshot_paise", { mode: "bigint" })
+    .notNull()
+    .default(sql`0`),
+}, (table) => [
+  check("order_item_modifiers_kind_check", sql`${table.kind} IN ('ADD_ON','REMOVE','PREP_NOTE')`),
+  check("order_item_modifiers_quantity_check", sql`${table.quantity} > 0`),
+]);
+
+export const orderStatusEvents = pgTable(
+  "order_status_events",
+  {
+    id: bigint("id", { mode: "bigint" }).generatedAlwaysAsIdentity().primaryKey(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id),
+    fromStatus: orderStatusEnum("from_status"),
+    toStatus: orderStatusEnum("to_status").notNull(),
+    changedBy: uuid("changed_by")
+      .notNull()
+      .references(() => users.id),
+    reason: text("reason"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("order_status_events_order_idx").on(table.orderId, table.createdAt)],
+);
+
+/**
+ * Aggregator order metadata table only (04-data-model.md §6).
+ * Manual entry form belongs to WP-08.
+ */
+export const aggregatorOrders = pgTable(
+  "aggregator_orders",
+  {
+    orderId: uuid("order_id")
+      .primaryKey()
+      .references(() => orders.id),
+    channel: orderChannelEnum("channel").notNull(),
+    aggregatorOrderRef: text("aggregator_order_ref").notNull(),
+    aggregatorReportedTotalPaise: bigint("aggregator_reported_total_paise", { mode: "bigint" }),
+    commissionPaise: bigint("commission_paise", { mode: "bigint" }),
+    commissionBps: integer("commission_bps"),
+    settlementStatus: text("settlement_status").notNull().default("PENDING"),
+    /** Nullable until aggregator_settlements is added in a later package (DEC-14). */
+    settlementId: uuid("settlement_id"),
+    createdByManual: boolean("created_by_manual").notNull().default(true),
+  },
+  (table) => [
+    unique("aggregator_orders_channel_ref_unique").on(table.channel, table.aggregatorOrderRef),
+    check("aggregator_orders_channel_check", sql`${table.channel} IN ('ZOMATO','SWIGGY')`),
+    check(
+      "aggregator_orders_reported_total_check",
+      sql`${table.aggregatorReportedTotalPaise} IS NULL OR ${table.aggregatorReportedTotalPaise} >= 0`,
+    ),
+    check(
+      "aggregator_orders_commission_paise_check",
+      sql`${table.commissionPaise} IS NULL OR ${table.commissionPaise} >= 0`,
+    ),
+    check(
+      "aggregator_orders_commission_bps_check",
+      sql`${table.commissionBps} IS NULL OR ${table.commissionBps} >= 0`,
+    ),
+    check(
+      "aggregator_orders_settlement_status_check",
+      sql`${table.settlementStatus} IN ('PENDING','SETTLED','DISPUTED')`,
+    ),
+  ],
+);
+
 export type Business = typeof businesses.$inferSelect;
 export type Role = typeof roles.$inferSelect;
 export type User = typeof users.$inferSelect;
@@ -511,3 +733,8 @@ export type ProductModifierGroup = typeof productModifierGroups.$inferSelect;
 export type Customer = typeof customers.$inferSelect;
 export type DeliveryArea = typeof deliveryAreas.$inferSelect;
 export type CustomerAddress = typeof customerAddresses.$inferSelect;
+export type Order = typeof orders.$inferSelect;
+export type OrderItem = typeof orderItems.$inferSelect;
+export type OrderItemModifier = typeof orderItemModifiers.$inferSelect;
+export type OrderStatusEvent = typeof orderStatusEvents.$inferSelect;
+export type AggregatorOrder = typeof aggregatorOrders.$inferSelect;

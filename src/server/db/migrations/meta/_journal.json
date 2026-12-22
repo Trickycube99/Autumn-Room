@@ -57,6 +57,20 @@
       "when": 1797957857182,
       "tag": "0007_customers_delivery_areas",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797958231886,
+      "tag": "0008_orders_core",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797958232861,
+      "tag": "0009_orders_sequence_and_triggers",
+      "breakpoints": true
     }
   ]
 }
