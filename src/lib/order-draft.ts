@@ -1,9 +1,10 @@
 import { del, get, set } from "idb-keyval";
+import type { OrderChannel } from "./order-state";
 
 export const ORDER_DRAFT_STORAGE_KEY = "autumn-room-new-order-draft-v1";
 export const ORDER_DRAFT_MAX_AGE_MS = 24 * 60 * 60 * 1000; // 24 hours
 
-export type DirectOrderSource = "PHONE" | "WHATSAPP" | "WALK_IN" | "OTHER";
+export type DirectOrderSource = OrderChannel;
 
 export interface DraftCartLine {
   localId: string;
@@ -28,6 +29,11 @@ export interface NewOrderDraftData {
   paymentMethod: "CASH" | "UPI" | "CARD" | "ONLINE_AGGREGATOR" | "OTHER" | "";
   notes: string;
   cart: DraftCartLine[];
+  aggregatorOrderRef?: string;
+  aggregatorReportedTotalRupees?: string;
+  commissionMode?: "PERCENT" | "AMOUNT";
+  commissionInput?: string;
+  settlementStatus?: "PENDING" | "SETTLED" | "DISPUTED";
 }
 
 export interface StoredOrderDraft {
@@ -71,6 +77,7 @@ export function hasDraftContent(data: NewOrderDraftData): boolean {
     data.customerName.trim().length > 0 ||
     data.customerPhone.trim().length > 0 ||
     data.deliveryAddress.trim().length > 0 ||
-    data.notes.trim().length > 0
+    data.notes.trim().length > 0 ||
+    Boolean(data.aggregatorOrderRef?.trim())
   );
 }

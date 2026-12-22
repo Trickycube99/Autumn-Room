@@ -4,7 +4,7 @@ import { useState } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatIstDateTime } from "@/lib/ist";
-import { formatInr } from "@/lib/money";
+import { formatBpsPercent, formatInr } from "@/lib/money";
 import type { AllowedOrderAction } from "@/lib/order-state";
 import type { OrderDetailDTO } from "@/server/services/order-queries";
 import { ChannelBadge, OrderAgeBadge, OrderStatusBadge, PaymentStateBadge } from "./order-badges";
@@ -342,6 +342,37 @@ export function OrderDetailPanel({
               <dt>Total</dt>
               <dd className="font-mono">{formatInr(BigInt(order.totalPaise))}</dd>
             </div>
+            {(order.channel === "ZOMATO" || order.channel === "SWIGGY") && (
+              <>
+                {order.aggregatorReportedTotalPaise ? (
+                  <div className="flex justify-between pt-1">
+                    <dt className="text-muted-foreground">Aggregator reported total</dt>
+                    <dd className="font-mono">
+                      {formatInr(BigInt(order.aggregatorReportedTotalPaise))}
+                    </dd>
+                  </div>
+                ) : null}
+                {order.commissionPaise ? (
+                  <div className="flex justify-between">
+                    <dt className="text-muted-foreground">
+                      Commission
+                      {order.commissionBps !== null && order.commissionBps !== undefined
+                        ? ` (${formatBpsPercent(order.commissionBps)})`
+                        : ""}
+                    </dt>
+                    <dd className="font-mono" data-testid="detail-aggregator-commission">
+                      {formatInr(BigInt(order.commissionPaise))}
+                    </dd>
+                  </div>
+                ) : null}
+                {order.settlementStatus ? (
+                  <div className="flex justify-between">
+                    <dt className="text-muted-foreground">Settlement status</dt>
+                    <dd className="font-semibold">{order.settlementStatus}</dd>
+                  </div>
+                ) : null}
+              </>
+            )}
           </dl>
           <p className="text-[11px] text-muted-foreground">
             Payment ledger entries and receipts are added in WP-10 / WP-11.

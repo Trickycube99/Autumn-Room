@@ -62,6 +62,12 @@ export default async function HomePage() {
             <Button asChild variant="secondary">
               <Link href="/orders/new?source=WALK_IN">New walk-in order</Link>
             </Button>
+            <Button asChild variant="outline">
+              <Link href="/orders/new?source=ZOMATO">New Zomato order</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/orders/new?source=SWIGGY">New Swiggy order</Link>
+            </Button>
           </div>
         </section>
       ) : null}

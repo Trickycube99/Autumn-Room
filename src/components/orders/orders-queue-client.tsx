@@ -515,6 +515,14 @@ export function OrdersQueueClient({
                           >
                             {order.orderNumber}
                           </span>
+                          {order.aggregatorRef ? (
+                            <span
+                              data-testid={`order-agg-ref-${order.orderNumber}`}
+                              className="inline-flex items-center rounded border border-border bg-secondary px-1.5 py-0.5 font-mono text-[11px] font-medium text-secondary-foreground"
+                            >
+                              {order.aggregatorRef}
+                            </span>
+                          ) : null}
                           <ChannelBadge channel={order.channel} />
                           <OrderStatusBadge status={order.status} />
                           {order.paymentState ? (
@@ -540,9 +548,6 @@ export function OrdersQueueClient({
                             {order.itemCount} {order.itemCount === 1 ? "item" : "items"}
                           </span>
                           <span>{order.fulfilment}</span>
-                          {order.aggregatorRef ? (
-                            <span className="font-mono">Ref: {order.aggregatorRef}</span>
-                          ) : null}
                         </div>
                         {order.totalPaise !== undefined ? (
                           <span

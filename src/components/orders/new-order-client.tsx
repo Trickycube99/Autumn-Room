@@ -3,7 +3,12 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { formatBpsPercent, formatInr, parseRupeesToPaise } from "@/lib/money";
+import {
+  formatBpsPercent,
+  formatInr,
+  multiplyPaiseByBpsHalfUp,
+  parseRupeesToPaise,
+} from "@/lib/money";
 import {
   clearOrderDraft,
   hasDraftContent,
@@ -13,15 +18,20 @@ import {
   type DraftCartLine,
   type NewOrderDraftData,
 } from "@/lib/order-draft";
-import { calculateOrderSummary } from "@/lib/order-pricing";
+import { calculateOrderSummary, parsePercentStringToBps } from "@/lib/order-pricing";
 import type { OrderEntryCatalog, OrderEntryProduct } from "@/server/services/order-entry";
 
 const DIRECT_SOURCES: Array<{ value: DirectOrderSource; label: string }> = [
   { value: "PHONE", label: "Phone" },
   { value: "WHATSAPP", label: "WhatsApp" },
   { value: "WALK_IN", label: "Walk-in" },
+  { value: "ZOMATO", label: "Zomato" },
+  { value: "SWIGGY", label: "Swiggy" },
   { value: "OTHER", label: "Other" },
 ];
+
+const SETTLEMENT_STATUSES = ["PENDING", "SETTLED", "DISPUTED"] as const;
+const COMMISSION_PCT_RE = /^\d+(?:\.\d{1,2})?$/;
 
 const PAYMENT_METHODS = ["CASH", "UPI", "CARD", "ONLINE_AGGREGATOR", "OTHER"] as const;
 
@@ -76,6 +86,19 @@ export function NewOrderClient({ catalog, initialSource }: NewOrderClientProps) 
   >("UPI");
   const [notes, setNotes] = useState("");
 
+  // WP-08 aggregator-specific fields (ZOMATO / SWIGGY)
+  const [aggregatorOrderRef, setAggregatorOrderRef] = useState("");
+  const [aggregatorReportedTotalRupees, setAggregatorReportedTotalRupees] = useState("");
+  const [commissionMode, setCommissionMode] = useState<"PERCENT" | "AMOUNT">("PERCENT");
+  const [commissionInput, setCommissionInput] = useState("");
+  const [settlementStatus, setSettlementStatus] = useState<"PENDING" | "SETTLED" | "DISPUTED">(
+    "PENDING",
+  );
+  const [duplicateOrderLink, setDuplicateOrderLink] = useState<{
+    id: string;
+    orderNumber: string;
+  } | null>(null);
+
   const [draftNotice, setDraftNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -123,6 +146,13 @@ export function NewOrderClient({ catalog, initialSource }: NewOrderClientProps) 
         setPaymentMethod(d.paymentMethod);
         setNotes(d.notes);
         setCart(d.cart);
+        if (d.aggregatorOrderRef !== undefined) setAggregatorOrderRef(d.aggregatorOrderRef);
+        if (d.aggregatorReportedTotalRupees !== undefined) {
+          setAggregatorReportedTotalRupees(d.aggregatorReportedTotalRupees);
+        }
+        if (d.commissionMode !== undefined) setCommissionMode(d.commissionMode);
+        if (d.commissionInput !== undefined) setCommissionInput(d.commissionInput);
+        if (d.settlementStatus !== undefined) setSettlementStatus(d.settlementStatus);
         const restoredAt = new Date(stored.savedAt).toLocaleTimeString("en-IN", {
           hour: "2-digit",
           minute: "2-digit",
@@ -152,6 +182,11 @@ export function NewOrderClient({ catalog, initialSource }: NewOrderClientProps) 
       paymentMethod,
       notes,
       cart,
+      aggregatorOrderRef,
+      aggregatorReportedTotalRupees,
+      commissionMode,
+      commissionInput,
+      settlementStatus,
     }),
     [
       channel,
@@ -167,6 +202,11 @@ export function NewOrderClient({ catalog, initialSource }: NewOrderClientProps) 
       paymentMethod,
       notes,
       cart,
+      aggregatorOrderRef,
+      aggregatorReportedTotalRupees,
+      commissionMode,
+      commissionInput,
+      settlementStatus,
     ],
   );
 
@@ -208,6 +248,12 @@ export function NewOrderClient({ catalog, initialSource }: NewOrderClientProps) 
     setPaymentMethod("UPI");
     setNotes("");
     setCart([]);
+    setAggregatorOrderRef("");
+    setAggregatorReportedTotalRupees("");
+    setCommissionMode("PERCENT");
+    setCommissionInput("");
+    setSettlementStatus("PENDING");
+    setDuplicateOrderLink(null);
     setLookupMessage(null);
   }
 
@@ -382,9 +428,54 @@ export function NewOrderClient({ catalog, initialSource }: NewOrderClientProps) 
     catalog.orderDateIst,
   ]);
 
+  const isAggregatorChannel = channel === "ZOMATO" || channel === "SWIGGY";
+
+  const aggregatorReportedParse = useMemo(() => {
+    const raw = aggregatorReportedTotalRupees.trim();
+    if (!raw) return { paise: null as bigint | null, error: null as string | null };
+    try {
+      return { paise: parseRupeesToPaise(raw), error: null };
+    } catch (err) {
+      return {
+        paise: null,
+        error: err instanceof Error ? err.message : "Invalid reported total.",
+      };
+    }
+  }, [aggregatorReportedTotalRupees]);
+
+  const commissionPreview = useMemo(() => {
+    const raw = commissionInput.trim();
+    if (!raw) return { bps: null as number | null, paise: null as bigint | null, error: null as string | null };
+    const base = aggregatorReportedParse.paise ?? summary.totalPaise;
+    if (commissionMode === "PERCENT") {
+      if (!COMMISSION_PCT_RE.test(raw)) {
+        return {
+          bps: null,
+          paise: null,
+          error: "Enter a valid commission percent (up to 2 decimals).",
+        };
+      }
+      const bps = parsePercentStringToBps(raw);
+      if (bps < 0 || bps > 10000) {
+        return { bps: null, paise: null, error: "Commission percent must be 0 to 100." };
+      }
+      return { bps, paise: multiplyPaiseByBpsHalfUp(base, bps), error: null };
+    }
+    try {
+      return { bps: null, paise: parseRupeesToPaise(raw), error: null };
+    } catch (err) {
+      return {
+        bps: null,
+        paise: null,
+        error: err instanceof Error ? err.message : "Invalid commission amount.",
+      };
+    }
+  }, [commissionInput, commissionMode, aggregatorReportedParse.paise, summary.totalPaise]);
+
   async function handleSubmitOrder() {
     if (submitLockRef.current || submitting) return;
     setError(null);
+    setDuplicateOrderLink(null);
 
     if (cart.length === 0) {
       setError("Add at least one item before creating the order.");
@@ -393,6 +484,20 @@ export function NewOrderClient({ catalog, initialSource }: NewOrderClientProps) 
     if (discountParse.error) {
       setError(discountParse.error);
       return;
+    }
+    if (isAggregatorChannel) {
+      if (!aggregatorOrderRef.trim()) {
+        setError(`Aggregator order reference is required for ${channel} orders.`);
+        return;
+      }
+      if (aggregatorReportedParse.error) {
+        setError(aggregatorReportedParse.error);
+        return;
+      }
+      if (commissionPreview.error) {
+        setError(commissionPreview.error);
+        return;
+      }
     }
     if (fulfilment === "DELIVERY" && !deliveryAddress.trim() && !deliveryAreaId) {
       setError("Delivery orders require an address or delivery area.");
@@ -411,10 +516,29 @@ export function NewOrderClient({ catalog, initialSource }: NewOrderClientProps) 
         },
         body: JSON.stringify({
           channel,
+          externalReference: isAggregatorChannel ? aggregatorOrderRef.trim() : null,
+          aggregator: isAggregatorChannel
+            ? {
+                aggregatorOrderRef: aggregatorOrderRef.trim(),
+                aggregatorReportedTotalPaise:
+                  aggregatorReportedParse.paise !== null
+                    ? aggregatorReportedParse.paise.toString()
+                    : null,
+                commissionPercent:
+                  commissionMode === "PERCENT" && commissionInput.trim()
+                    ? commissionInput.trim()
+                    : null,
+                commissionPaise:
+                  commissionMode === "AMOUNT" && commissionPreview.paise !== null
+                    ? commissionPreview.paise.toString()
+                    : null,
+                settlementStatus,
+              }
+            : null,
           customerId,
           customerName: customerName.trim() || null,
           customerPhone: customerPhone.trim() || null,
-          createCustomerIfMissing,
+          createCustomerIfMissing: isAggregatorChannel ? false : createCustomerIfMissing,
           fulfilment,
           deliveryAddress: fulfilment === "DELIVERY" ? deliveryAddress.trim() || null : null,
           deliveryAreaId: fulfilment === "DELIVERY" ? deliveryAreaId || null : null,
@@ -435,10 +559,14 @@ export function NewOrderClient({ catalog, initialSource }: NewOrderClientProps) 
       const body = (await response.json().catch(() => ({}))) as {
         message?: string;
         order?: ConfirmedOrder;
+        existingOrder?: { id: string; orderNumber: string };
       };
 
       if (!response.ok || !body.order) {
         setError(body.message || "Could not create order.");
+        if (body.existingOrder) {
+          setDuplicateOrderLink(body.existingOrder);
+        }
         submitLockRef.current = false;
         setSubmitting(false);
         return;
@@ -472,6 +600,12 @@ export function NewOrderClient({ catalog, initialSource }: NewOrderClientProps) 
     setPaymentMethod("UPI");
     setNotes("");
     setCart([]);
+    setAggregatorOrderRef("");
+    setAggregatorReportedTotalRupees("");
+    setCommissionMode("PERCENT");
+    setCommissionInput("");
+    setSettlementStatus("PENDING");
+    setDuplicateOrderLink(null);
     setLookupMessage(null);
   }
 
@@ -531,9 +665,20 @@ export function NewOrderClient({ catalog, initialSource }: NewOrderClientProps) 
       {error ? (
         <div
           role="alert"
-          className="rounded-md border border-[#b91c1c]/40 bg-[#fef2f2] px-4 py-2.5 text-sm text-[#991b1b]"
+          className="space-y-1.5 rounded-md border border-[#b91c1c]/40 bg-[#fef2f2] px-4 py-2.5 text-sm text-[#991b1b]"
         >
-          {error}
+          <p>{error}</p>
+          {duplicateOrderLink ? (
+            <p>
+              <Link
+                href={`/orders/${duplicateOrderLink.id}`}
+                className="font-semibold underline"
+                data-testid="duplicate-existing-order-link"
+              >
+                View existing order {duplicateOrderLink.orderNumber}
+              </Link>
+            </p>
+          ) : null}
         </div>
       ) : null}
 
@@ -551,7 +696,14 @@ export function NewOrderClient({ catalog, initialSource }: NewOrderClientProps) 
                   key={s.value}
                   type="button"
                   variant={channel === s.value ? "default" : "outline"}
-                  onClick={() => setChannel(s.value)}
+                  onClick={() => {
+                    setChannel(s.value);
+                    setDuplicateOrderLink(null);
+                    if (s.value === "ZOMATO" || s.value === "SWIGGY") {
+                      // D10 / DEC-23: Aggregator rider picks up from kitchen by default
+                      setFulfilment("PICKUP");
+                    }
+                  }}
                   className="min-w-20"
                 >
                   {s.label}
@@ -559,6 +711,129 @@ export function NewOrderClient({ catalog, initialSource }: NewOrderClientProps) 
               ))}
             </div>
           </section>
+
+          {/* Aggregator manual-entry details (WP-08) */}
+          {isAggregatorChannel ? (
+            <section
+              aria-label="Aggregator order details"
+              className="space-y-4 rounded-md border border-border bg-card p-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                  {channel} manual entry
+                </h2>
+                <span className="text-xs text-muted-foreground">
+                  Manual fallback &middot; rider pickup by default
+                </span>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <label htmlFor="agg-ref" className="block text-sm font-medium">
+                    Aggregator order reference *
+                  </label>
+                  <input
+                    id="agg-ref"
+                    className={inputCls}
+                    placeholder={channel === "ZOMATO" ? "ZOM-123456" : "SWG-123456"}
+                    value={aggregatorOrderRef}
+                    onChange={(e) => {
+                      setAggregatorOrderRef(e.target.value);
+                      setDuplicateOrderLink(null);
+                    }}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label htmlFor="agg-reported-total" className="block text-sm font-medium">
+                    Aggregator-reported total (₹)
+                  </label>
+                  <input
+                    id="agg-reported-total"
+                    className={inputCls}
+                    inputMode="decimal"
+                    placeholder="420.00"
+                    value={aggregatorReportedTotalRupees}
+                    onChange={(e) => setAggregatorReportedTotalRupees(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor="agg-commission" className="block text-sm font-medium">
+                      Commission ({commissionMode === "PERCENT" ? "%" : "₹"})
+                    </label>
+                    <div className="flex gap-1">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={commissionMode === "PERCENT" ? "default" : "outline"}
+                        onClick={() => setCommissionMode("PERCENT")}
+                      >
+                        %
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={commissionMode === "AMOUNT" ? "default" : "outline"}
+                        onClick={() => setCommissionMode("AMOUNT")}
+                      >
+                        ₹
+                      </Button>
+                    </div>
+                  </div>
+                  <input
+                    id="agg-commission"
+                    className={inputCls}
+                    inputMode="decimal"
+                    placeholder={commissionMode === "PERCENT" ? "18" : "75.60"}
+                    value={commissionInput}
+                    onChange={(e) => setCommissionInput(e.target.value)}
+                  />
+                  {commissionPreview.paise !== null ? (
+                    <p
+                      className="text-xs text-muted-foreground"
+                      data-testid="commission-preview"
+                    >
+                      Stored commission:{" "}
+                      <span className="font-mono font-semibold text-foreground">
+                        {formatInr(commissionPreview.paise)}
+                      </span>
+                      {commissionPreview.bps !== null
+                        ? ` (${formatBpsPercent(commissionPreview.bps)})`
+                        : ""}
+                    </p>
+                  ) : null}
+                  {commissionPreview.error ? (
+                    <p className="text-xs text-destructive">{commissionPreview.error}</p>
+                  ) : null}
+                </div>
+
+                <div className="space-y-1">
+                  <label htmlFor="agg-settlement-status" className="block text-sm font-medium">
+                    Settlement status
+                  </label>
+                  <select
+                    id="agg-settlement-status"
+                    className={inputCls}
+                    value={settlementStatus}
+                    onChange={(e) =>
+                      setSettlementStatus(
+                        e.target.value as "PENDING" | "SETTLED" | "DISPUTED",
+                      )
+                    }
+                  >
+                    {SETTLEMENT_STATUSES.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </section>
+          ) : null}
 
           {/* Customer & Fulfilment */}
           <section className="space-y-4 rounded-md border border-border bg-card p-4">

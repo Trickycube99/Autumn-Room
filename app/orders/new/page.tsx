@@ -15,6 +15,8 @@ function parseInitialSource(raw: string | undefined, fallback: string): DirectOr
     candidate === "PHONE" ||
     candidate === "WHATSAPP" ||
     candidate === "WALK_IN" ||
+    candidate === "ZOMATO" ||
+    candidate === "SWIGGY" ||
     candidate === "OTHER"
   ) {
     return candidate;
