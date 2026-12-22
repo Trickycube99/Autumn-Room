@@ -148,6 +148,10 @@ export interface OrderDetailDTO {
   taxPaise?: string;
   totalPaise?: string;
   amountPaidPaise?: string;
+  aggregatorReportedTotalPaise?: string | null;
+  commissionPaise?: string | null;
+  commissionBps?: number | null;
+  settlementStatus?: string | null;
   items: OrderDetailItemDTO[];
   timeline: OrderTimelineEventDTO[];
   auditHistory?: OrderAuditEntryDTO[];
@@ -195,6 +199,10 @@ interface VOrderListRow {
   age_minutes: number;
   target_minutes: number;
   is_overdue: boolean;
+  aggregator_reported_total_paise: string | bigint | null;
+  commission_paise: string | bigint | null;
+  commission_bps: number | null;
+  settlement_status: string | null;
 }
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -593,6 +601,19 @@ export async function getOrderDetail(
     detail.taxPaise = row.tax_paise.toString();
     detail.totalPaise = row.total_paise.toString();
     detail.amountPaidPaise = row.amount_paid_paise.toString();
+    if (row.channel === "ZOMATO" || row.channel === "SWIGGY") {
+      detail.aggregatorReportedTotalPaise =
+        row.aggregator_reported_total_paise !== null &&
+        row.aggregator_reported_total_paise !== undefined
+          ? row.aggregator_reported_total_paise.toString()
+          : null;
+      detail.commissionPaise =
+        row.commission_paise !== null && row.commission_paise !== undefined
+          ? row.commission_paise.toString()
+          : null;
+      detail.commissionBps = row.commission_bps ?? null;
+      detail.settlementStatus = row.settlement_status ?? null;
+    }
   }
 
   if (canViewAudit) {

@@ -16,6 +16,7 @@ import { AppError } from "@/server/auth/errors";
 import { requirePermission, type AuthenticatedUser } from "@/server/auth/session";
 import type { Database, DbTransaction } from "@/server/db";
 import {
+  aggregatorOrders,
   businessSettings,
   customers,
   deliveryAreas,
@@ -42,9 +43,21 @@ export interface OrderLineInput {
 
 export type IntendedPaymentMethod = "CASH" | "UPI" | "CARD" | "ONLINE_AGGREGATOR" | "OTHER";
 
+export type AggregatorSettlementStatus = "PENDING" | "SETTLED" | "DISPUTED";
+
+export interface AggregatorOrderInput {
+  aggregatorOrderRef: string;
+  aggregatorReportedTotalPaise?: bigint | null;
+  commissionPaise?: bigint | null;
+  commissionPercent?: string | null;
+  commissionBps?: number | null;
+  settlementStatus?: AggregatorSettlementStatus;
+}
+
 export interface CreateOrderInput {
   channel: OrderChannel;
   externalReference?: string | null;
+  aggregator?: AggregatorOrderInput | null;
   customerId?: string | null;
   customerName?: string | null;
   customerPhone?: string | null;
@@ -81,6 +94,58 @@ export interface SerializedOrderSummary {
 }
 
 export { parsePercentStringToBps };
+
+const PERCENT_INPUT_RE = /^\d+(?:\.\d{1,2})?$/;
+
+/**
+ * Computes aggregator commission in basis points and integer paise reusing the
+ * WP-02 `multiplyPaiseByBpsHalfUp` helper and `parsePercentStringToBps`.
+ */
+export function resolveAggregatorCommission(params: {
+  baseTotalPaise: bigint;
+  commissionPaise?: bigint | null;
+  commissionPercent?: string | null;
+  commissionBps?: number | null;
+}): { commissionPaise: bigint | null; commissionBps: number | null } {
+  if (params.commissionBps !== undefined && params.commissionBps !== null) {
+    if (!Number.isInteger(params.commissionBps) || params.commissionBps < 0 || params.commissionBps > 10000) {
+      throw new AppError(400, "INVALID_COMMISSION", "Commission basis points must be 0 to 10000.");
+    }
+    return {
+      commissionBps: params.commissionBps,
+      commissionPaise:
+        params.commissionPaise ?? multiplyPaiseByBpsHalfUp(params.baseTotalPaise, params.commissionBps),
+    };
+  }
+
+  if (params.commissionPercent !== undefined && params.commissionPercent !== null && params.commissionPercent.trim() !== "") {
+    const cleaned = params.commissionPercent.trim();
+    if (!PERCENT_INPUT_RE.test(cleaned)) {
+      throw new AppError(
+        400,
+        "INVALID_COMMISSION",
+        "Enter a valid commission percentage with up to 2 decimal places.",
+      );
+    }
+    const bps = parsePercentStringToBps(cleaned);
+    if (bps < 0 || bps > 10000) {
+      throw new AppError(400, "INVALID_COMMISSION", "Commission percent must be between 0 and 100.");
+    }
+    return {
+      commissionBps: bps,
+      commissionPaise: multiplyPaiseByBpsHalfUp(params.baseTotalPaise, bps),
+    };
+  }
+
+  if (params.commissionPaise !== undefined && params.commissionPaise !== null) {
+    if (params.commissionPaise < 0n) {
+      throw new AppError(400, "INVALID_COMMISSION", "Commission amount cannot be negative.");
+    }
+    return { commissionPaise: params.commissionPaise, commissionBps: null };
+  }
+
+  return { commissionPaise: null, commissionBps: null };
+}
 
 function getPgErrorCode(err: unknown): string | undefined {
   if (!err || typeof err !== "object") return undefined;
@@ -296,14 +361,28 @@ export async function createOrder(
 ): Promise<{ replayed: boolean; status: number; body: SerializedOrderSummary }> {
   requirePermission(actor, "order.create");
 
-  return runIdempotent<SerializedOrderSummary>({
-    db,
-    key: idempotencyKey,
-    userId: actor.id,
-    route: "order.create",
-    requestBody: input,
-    execute: async (tx) => {
-      if (input.fulfilment === "DELIVERY") {
+  const isAggregatorChannel = input.channel === "ZOMATO" || input.channel === "SWIGGY";
+  const aggregatorRef = isAggregatorChannel
+    ? (input.aggregator?.aggregatorOrderRef ?? input.externalReference ?? "").trim() || null
+    : input.externalReference?.trim() || null;
+
+  try {
+    return await runIdempotent<SerializedOrderSummary>({
+      db,
+      key: idempotencyKey,
+      userId: actor.id,
+      route: "order.create",
+      requestBody: input,
+      execute: async (tx) => {
+        if (isAggregatorChannel && !aggregatorRef) {
+          throw new AppError(
+            400,
+            "AGGREGATOR_REF_REQUIRED",
+            `Aggregator order reference is required for ${input.channel} orders.`,
+          );
+        }
+
+        if (input.fulfilment === "DELIVERY") {
         const hasAddress = Boolean(input.deliveryAddress?.trim());
         const hasArea = Boolean(input.deliveryAreaId);
         if (!hasAddress && !hasArea) {
@@ -446,48 +525,36 @@ export async function createOrder(
           : "";
       const combinedNotes = [baseNotes, methodTag].filter(Boolean).join("\n") || null;
 
-      let createdOrder;
-      try {
-        [createdOrder] = await tx
-          .insert(orders)
-          .values({
-            businessId: actor.businessId,
-            orderNumber,
-            channel: input.channel,
-            externalReference: input.externalReference?.trim() || null,
-            customerId,
-            customerNameSnapshot,
-            customerPhoneSnapshot,
-            fulfilment: input.fulfilment,
-            deliveryAddressSnapshot:
-              input.fulfilment === "DELIVERY" ? input.deliveryAddress?.trim() || null : null,
-            deliveryAreaId,
-            status: "NEW",
-            // DEC-18: payments ledger arrives in WP-10; store selected state only for WP-06.
-            paymentState,
-            subtotalPaise: totals.subtotalPaise,
-            discountPaise,
-            deliveryFeePaise,
-            taxPaise: totals.taxPaise,
-            totalPaise: totals.totalPaise,
-            amountPaidPaise: 0n,
-            notes: combinedNotes,
-            promisedAt: input.promisedAt ? new Date(input.promisedAt) : null,
-            receivedAt: now,
-            createdBy: actor.id,
-            version: 1,
-          })
-          .returning();
-      } catch (err) {
-        if (getPgErrorCode(err) === "23505") {
-          throw new AppError(
-            409,
-            "DUPLICATE_EXTERNAL_REFERENCE",
-            "An order with this aggregator reference already exists for this channel.",
-          );
-        }
-        throw err;
-      }
+      const [createdOrder] = await tx
+        .insert(orders)
+        .values({
+          businessId: actor.businessId,
+          orderNumber,
+          channel: input.channel,
+          externalReference: aggregatorRef,
+          customerId,
+          customerNameSnapshot,
+          customerPhoneSnapshot,
+          fulfilment: input.fulfilment,
+          deliveryAddressSnapshot:
+            input.fulfilment === "DELIVERY" ? input.deliveryAddress?.trim() || null : null,
+          deliveryAreaId,
+          status: "NEW",
+          // DEC-18: payments ledger arrives in WP-10; store selected state only for WP-06.
+          paymentState,
+          subtotalPaise: totals.subtotalPaise,
+          discountPaise,
+          deliveryFeePaise,
+          taxPaise: totals.taxPaise,
+          totalPaise: totals.totalPaise,
+          amountPaidPaise: 0n,
+          notes: combinedNotes,
+          promisedAt: input.promisedAt ? new Date(input.promisedAt) : null,
+          receivedAt: now,
+          createdBy: actor.id,
+          version: 1,
+        })
+        .returning();
 
       if (!createdOrder) {
         throw new AppError(500, "ORDER_CREATE_FAILED", "Could not create order.");
@@ -558,6 +625,39 @@ export async function createOrder(
         });
       }
 
+      if (isAggregatorChannel && aggregatorRef) {
+        const reportedTotal =
+          input.aggregator?.aggregatorReportedTotalPaise !== undefined &&
+          input.aggregator?.aggregatorReportedTotalPaise !== null
+            ? input.aggregator.aggregatorReportedTotalPaise
+            : null;
+        if (reportedTotal !== null && reportedTotal < 0n) {
+          throw new AppError(
+            400,
+            "INVALID_REPORTED_TOTAL",
+            "Aggregator-reported total cannot be negative.",
+          );
+        }
+        const commission = resolveAggregatorCommission({
+          baseTotalPaise: reportedTotal ?? totals.totalPaise,
+          commissionPaise: input.aggregator?.commissionPaise,
+          commissionPercent: input.aggregator?.commissionPercent,
+          commissionBps: input.aggregator?.commissionBps,
+        });
+        const settlementStatus = input.aggregator?.settlementStatus ?? "PENDING";
+
+        await tx.insert(aggregatorOrders).values({
+          orderId: createdOrder.id,
+          channel: input.channel,
+          aggregatorOrderRef: aggregatorRef,
+          aggregatorReportedTotalPaise: reportedTotal,
+          commissionPaise: commission.commissionPaise,
+          commissionBps: commission.commissionBps,
+          settlementStatus,
+          createdByManual: true,
+        });
+      }
+
       if (customerId) {
         await tx
           .update(customers)
@@ -568,6 +668,24 @@ export async function createOrder(
       return { status: 201, body: serializeOrder(createdOrder) };
     },
   });
+  } catch (err) {
+    if (isAggregatorChannel && aggregatorRef && getPgErrorCode(err) === "23505") {
+      const [existing] = await db
+        .select({ id: orders.id, orderNumber: orders.orderNumber })
+        .from(orders)
+        .where(and(eq(orders.channel, input.channel), eq(orders.externalReference, aggregatorRef)))
+        .limit(1);
+      throw new AppError(
+        409,
+        "DUPLICATE_EXTERNAL_REFERENCE",
+        existing
+          ? `Duplicate ${input.channel} reference "${aggregatorRef}". Already recorded as ${existing.orderNumber}.`
+          : `An order with this ${input.channel} reference already exists.`,
+        existing ? { existingOrder: existing } : undefined,
+      );
+    }
+    throw err;
+  }
 }
 
 /**

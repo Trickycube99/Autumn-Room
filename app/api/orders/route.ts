@@ -73,8 +73,24 @@ const lineSchema = z.object({
   notes: z.string().trim().max(300).nullable().optional(),
 });
 
+const aggregatorSchema = z.object({
+  aggregatorOrderRef: z.string().trim().min(1, "Aggregator order reference is required.").max(80),
+  aggregatorReportedTotalPaise: z.string().trim().regex(/^\d+$/).nullable().optional(),
+  commissionPaise: z.string().trim().regex(/^\d+$/).nullable().optional(),
+  commissionPercent: z
+    .string()
+    .trim()
+    .regex(/^\d+(?:\.\d{1,2})?$/, "Commission percent must have up to 2 decimal places.")
+    .nullable()
+    .optional(),
+  commissionBps: z.number().int().min(0).max(10000).nullable().optional(),
+  settlementStatus: z.enum(["PENDING", "SETTLED", "DISPUTED"]).optional(),
+});
+
 const createOrderSchema = z.object({
-  channel: z.enum(["PHONE", "WHATSAPP", "WALK_IN", "OTHER"]),
+  channel: z.enum(["PHONE", "WHATSAPP", "WALK_IN", "ZOMATO", "SWIGGY", "OTHER"]),
+  externalReference: z.string().trim().max(80).nullable().optional(),
+  aggregator: aggregatorSchema.nullable().optional(),
   customerId: z.string().uuid().nullable().optional(),
   customerName: z.string().trim().max(120).nullable().optional(),
   customerPhone: z.string().trim().max(30).nullable().optional(),
@@ -120,6 +136,25 @@ export async function POST(request: Request) {
       getDb(),
       {
         channel: parsed.data.channel,
+        externalReference: parsed.data.externalReference ?? null,
+        aggregator: parsed.data.aggregator
+          ? {
+              aggregatorOrderRef: parsed.data.aggregator.aggregatorOrderRef,
+              aggregatorReportedTotalPaise:
+                parsed.data.aggregator.aggregatorReportedTotalPaise !== undefined &&
+                parsed.data.aggregator.aggregatorReportedTotalPaise !== null
+                  ? BigInt(parsed.data.aggregator.aggregatorReportedTotalPaise)
+                  : null,
+              commissionPaise:
+                parsed.data.aggregator.commissionPaise !== undefined &&
+                parsed.data.aggregator.commissionPaise !== null
+                  ? BigInt(parsed.data.aggregator.commissionPaise)
+                  : null,
+              commissionPercent: parsed.data.aggregator.commissionPercent ?? null,
+              commissionBps: parsed.data.aggregator.commissionBps ?? null,
+              settlementStatus: parsed.data.aggregator.settlementStatus ?? "PENDING",
+            }
+          : null,
         customerId: parsed.data.customerId ?? null,
         customerName: parsed.data.customerName ?? null,
         customerPhone: parsed.data.customerPhone ?? null,

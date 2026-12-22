@@ -18,6 +18,7 @@ export class AppError extends Error {
     public readonly status: number,
     public readonly code: string,
     message: string,
+    public readonly metadata?: Record<string, unknown>,
   ) {
     super(message);
     this.name = "AppError";
@@ -36,8 +37,15 @@ export function toErrorResponse(err: unknown): NextResponse {
     );
   }
 
-  if (err instanceof IdempotencyError || err instanceof AppError) {
+  if (err instanceof IdempotencyError) {
     return NextResponse.json({ code: err.code, message: err.message }, { status: err.status });
+  }
+
+  if (err instanceof AppError) {
+    return NextResponse.json(
+      { code: err.code, message: err.message, ...(err.metadata ?? {}) },
+      { status: err.status },
+    );
   }
 
   return NextResponse.json(
