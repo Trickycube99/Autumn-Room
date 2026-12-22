@@ -19,7 +19,7 @@ export default async function HomePage() {
           Autumn Room POS Platform
         </h1>
         <p className="max-w-xl text-base text-muted-foreground">
-          Foundation, auth, RBAC, audit, settings, and tax configuration (WP-02).
+          Autumn Room POS platform — manual order entry, catalog, customers, settings, and auth.
         </p>
       </header>
 
@@ -46,6 +46,25 @@ export default async function HomePage() {
           </Button>
         </div>
       )}
+
+      {user && user.permissions.has("order.create") ? (
+        <section aria-label="Quick actions" className="space-y-2">
+          <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            New order quick actions
+          </h2>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild>
+              <Link href="/orders/new?source=PHONE">New phone order</Link>
+            </Button>
+            <Button asChild variant="secondary">
+              <Link href="/orders/new?source=WHATSAPP">New WhatsApp order</Link>
+            </Button>
+            <Button asChild variant="secondary">
+              <Link href="/orders/new?source=WALK_IN">New walk-in order</Link>
+            </Button>
+          </div>
+        </section>
+      ) : null}
 
       {user ? (
         <div className="flex flex-wrap gap-3">
