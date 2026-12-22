@@ -14,10 +14,7 @@ const schema = z.object({
   reason: z.string().trim().max(200).nullable().optional(),
 });
 
-export async function POST(
-  request: Request,
-  context: { params: Promise<{ id: string }> },
-) {
+export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireUser({ touchActivity: true, request });
     const { id } = await context.params;

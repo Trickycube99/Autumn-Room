@@ -9,10 +9,7 @@ const schema = z.object({
   modifierGroupIds: z.array(z.string().uuid()),
 });
 
-export async function PUT(
-  request: Request,
-  context: { params: Promise<{ id: string }> },
-) {
+export async function PUT(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireUser({ touchActivity: true, request });
     const { id } = await context.params;

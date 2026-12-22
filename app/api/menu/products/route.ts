@@ -39,7 +39,10 @@ export async function POST(request: Request) {
     const parsed = schema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {
       return NextResponse.json(
-        { code: "VALIDATION_ERROR", message: parsed.error.issues[0]?.message ?? "Invalid product." },
+        {
+          code: "VALIDATION_ERROR",
+          message: parsed.error.issues[0]?.message ?? "Invalid product.",
+        },
         { status: 400 },
       );
     }

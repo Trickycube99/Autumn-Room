@@ -515,7 +515,10 @@ export function MenuWorkspace({ initialData, canManage }: MenuWorkspaceProps) {
         <StatusBanner feedback={prodFeedback} />
 
         {canManage ? (
-          <form onSubmit={handleSaveProduct} className="grid gap-3 rounded border p-4 sm:grid-cols-2">
+          <form
+            onSubmit={handleSaveProduct}
+            className="grid gap-3 rounded border p-4 sm:grid-cols-2"
+          >
             <div className="sm:col-span-2">
               <h3 className="font-medium">
                 {editingProductId ? "Edit product" : "Create product"}
@@ -776,7 +779,10 @@ export function MenuWorkspace({ initialData, canManage }: MenuWorkspaceProps) {
         )}
 
         {canManage && data.products.length > 0 ? (
-          <form onSubmit={handleAddVariant} className="grid gap-3 rounded border p-4 sm:grid-cols-4">
+          <form
+            onSubmit={handleAddVariant}
+            className="grid gap-3 rounded border p-4 sm:grid-cols-4"
+          >
             <h3 className="font-medium sm:col-span-4">Add product variant</h3>
             <div className="sm:col-span-4">
               <StatusBanner feedback={variantFeedback} />

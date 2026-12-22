@@ -396,7 +396,9 @@ export async function createProduct(
       const [category] = await tx
         .select({ id: categories.id })
         .from(categories)
-        .where(and(eq(categories.id, input.categoryId), eq(categories.businessId, actor.businessId)))
+        .where(
+          and(eq(categories.id, input.categoryId), eq(categories.businessId, actor.businessId)),
+        )
         .limit(1);
       if (!category) {
         throw new AppError(404, "CATEGORY_NOT_FOUND", "Category not found.");
@@ -525,10 +527,8 @@ export async function updateProduct(
               ? input.description?.trim() || null
               : before.description,
           basePricePaise: input.basePricePaise ?? before.basePricePaise,
-          hsnCode:
-            input.hsnCode !== undefined ? input.hsnCode?.trim() || null : before.hsnCode,
-          imageUrl:
-            input.imageUrl !== undefined ? input.imageUrl?.trim() || null : before.imageUrl,
+          hsnCode: input.hsnCode !== undefined ? input.hsnCode?.trim() || null : before.hsnCode,
+          imageUrl: input.imageUrl !== undefined ? input.imageUrl?.trim() || null : before.imageUrl,
           station:
             input.station !== undefined
               ? input.station?.trim().toUpperCase() || null
@@ -910,11 +910,7 @@ export async function changeModifierPrice(
       .limit(1);
 
     if (!current) {
-      throw new AppError(
-        404,
-        "MODIFIER_NOT_FOUND",
-        "Current open version of modifier not found.",
-      );
+      throw new AppError(404, "MODIFIER_NOT_FOUND", "Current open version of modifier not found.");
     }
 
     if (effectiveFrom <= current.effectiveFrom) {
@@ -1105,9 +1101,7 @@ export async function assertProductAvailableForOrder(
     const [variant] = await db
       .select()
       .from(productVariants)
-      .where(
-        and(eq(productVariants.id, input.variantId), eq(productVariants.productId, row.id)),
-      )
+      .where(and(eq(productVariants.id, input.variantId), eq(productVariants.productId, row.id)))
       .limit(1);
     if (!variant || !variant.isActive) {
       throw new AppError(409, "VARIANT_UNAVAILABLE", "Selected variant is unavailable.");

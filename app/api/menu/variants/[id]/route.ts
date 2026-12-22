@@ -16,26 +16,24 @@ const schema = z.object({
   isActive: z.boolean().optional(),
 });
 
-export async function PATCH(
-  request: Request,
-  context: { params: Promise<{ id: string }> },
-) {
+export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireUser({ touchActivity: true, request });
     const { id } = await context.params;
     const parsed = schema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {
       return NextResponse.json(
-        { code: "VALIDATION_ERROR", message: parsed.error.issues[0]?.message ?? "Invalid variant." },
+        {
+          code: "VALIDATION_ERROR",
+          message: parsed.error.issues[0]?.message ?? "Invalid variant.",
+        },
         { status: 400 },
       );
     }
     const updated = await updateVariant(getDb(), user, id, {
       ...parsed.data,
       priceDeltaPaise:
-        parsed.data.priceDeltaPaise !== undefined
-          ? BigInt(parsed.data.priceDeltaPaise)
-          : undefined,
+        parsed.data.priceDeltaPaise !== undefined ? BigInt(parsed.data.priceDeltaPaise) : undefined,
     });
     return NextResponse.json(
       {
