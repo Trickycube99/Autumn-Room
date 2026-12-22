@@ -1,8 +1,13 @@
+import { AccountPanel } from "@/components/auth/account-panel";
 import { Button } from "@/components/ui/button";
 import { getAppVersion } from "@/lib/env";
+import { getCurrentUser } from "@/server/auth/session";
 
-export default function HomePage() {
+export const dynamic = "force-dynamic";
+
+export default async function HomePage() {
   const version = getAppVersion();
+  const { user } = await getCurrentUser().catch(() => ({ user: null }));
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-3xl flex-col justify-center gap-6 px-4 py-12 sm:px-8">
@@ -12,7 +17,7 @@ export default function HomePage() {
           Autumn Room POS Platform
         </h1>
         <p className="max-w-xl text-base text-muted-foreground">
-          WP-00 repository and tooling skeleton. Business modules are added in later packages.
+          Authentication, roles, permissions, and audit foundation (WP-01).
         </p>
       </header>
 
@@ -27,11 +32,26 @@ export default function HomePage() {
         <span className="text-muted-foreground">Local workspace</span>
       </section>
 
-      <div>
-        <Button asChild>
-          <a href="/health">Inspect /health</a>
-        </Button>
-      </div>
+      {user ? (
+        <AccountPanel fullName={user.fullName} email={user.email} roleName={user.roleName} />
+      ) : (
+        <div className="flex flex-wrap gap-3">
+          <Button asChild>
+            <a href="/sign-in">Sign in</a>
+          </Button>
+          <Button asChild variant="outline">
+            <a href="/health">Inspect /health</a>
+          </Button>
+        </div>
+      )}
+
+      {user ? (
+        <div>
+          <Button asChild variant="outline">
+            <a href="/health">Inspect /health</a>
+          </Button>
+        </div>
+      ) : null}
     </main>
   );
 }
