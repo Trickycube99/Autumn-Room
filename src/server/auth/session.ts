@@ -1,15 +1,18 @@
 import { eq } from "drizzle-orm";
 import { cookies } from "next/headers";
+import { isTrustedDeviceSessionEnabled } from "@/lib/env";
 import { isPermissionKey, type PermissionKey } from "@/lib/permissions";
 import { getDb } from "@/server/db";
 import { permissions, rolePermissions, roles, users } from "@/server/db/schema";
 import {
-  DESKTOP_INACTIVITY_TIMEOUT_MS,
+  DEVICE_TRUST_COOKIE,
   LAST_ACTIVITY_COOKIE,
   REAUTH_AT_COOKIE,
   REAUTH_WINDOW_MS,
+  getSessionTimeoutMs,
   sessionCookieOptions,
   signTimestamp,
+  verifyDeviceTrust,
   verifySignedTimestamp,
 } from "./cookies";
 import { AuthError } from "./errors";
@@ -121,9 +124,12 @@ export async function getCurrentUser(
   const cookieStore = await cookies();
   const lastActivityRaw = cookieStore.get(LAST_ACTIVITY_COOKIE)?.value;
   const lastActivityMs = verifySignedTimestamp(lastActivityRaw, authUser.id);
+  const deviceTrustRaw = cookieStore.get(DEVICE_TRUST_COOKIE)?.value;
+  const isTrustedDevice = verifyDeviceTrust(deviceTrustRaw, authUser.id);
+  const timeoutMs = getSessionTimeoutMs(isTrustedDevice, isTrustedDeviceSessionEnabled());
   const now = Date.now();
 
-  if (lastActivityMs === null || now - lastActivityMs > DESKTOP_INACTIVITY_TIMEOUT_MS) {
+  if (lastActivityMs === null || now - lastActivityMs > timeoutMs) {
     return { user: null, reason: "timeout" };
   }
 
@@ -142,7 +148,7 @@ export async function getCurrentUser(
       cookieStore.set(
         LAST_ACTIVITY_COOKIE,
         signed,
-        sessionCookieOptions(Math.floor(DESKTOP_INACTIVITY_TIMEOUT_MS / 1000), options.request),
+        sessionCookieOptions(Math.floor(timeoutMs / 1000), options.request),
       );
     } catch {
       // Ignored in Server Components where cookie mutation is disallowed.

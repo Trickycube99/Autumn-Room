@@ -6,17 +6,19 @@ import { Button } from "@/components/ui/button";
 
 export interface SignInFormProps {
   initialReason?: string;
+  trustedDeviceEnabled?: boolean;
 }
 
 const REASON_MESSAGES: Record<string, string> = {
-  timeout: "Your session expired after 12 hours of inactivity. Please sign in again.",
+  timeout: "Your session expired due to inactivity. Please sign in again.",
   deactivated: "Your account has been deactivated. Contact the owner.",
 };
 
-export function SignInForm({ initialReason }: SignInFormProps) {
+export function SignInForm({ initialReason, trustedDeviceEnabled = false }: SignInFormProps) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [trustDevice, setTrustDevice] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -31,7 +33,11 @@ export function SignInForm({ initialReason }: SignInFormProps) {
       const response = await fetch("/api/auth/sign-in", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({
+          email,
+          password,
+          trustDevice: trustedDeviceEnabled ? trustDevice : false,
+        }),
       });
 
       const payload = (await response.json().catch(() => ({}))) as { message?: string };
@@ -102,6 +108,21 @@ export function SignInForm({ initialReason }: SignInFormProps) {
           className="block h-11 w-full rounded-md border border-border bg-card px-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         />
       </div>
+
+      {trustedDeviceEnabled ? (
+        <label className="flex items-start gap-2.5 text-sm text-foreground">
+          <input
+            type="checkbox"
+            checked={trustDevice}
+            onChange={(e) => setTrustDevice(e.target.checked)}
+            className="mt-0.5 h-4 w-4 rounded border border-border accent-primary"
+          />
+          <span>
+            Trust this device (30-day session). Sensitive actions still require re-entering your
+            password.
+          </span>
+        </label>
+      ) : null}
 
       <Button type="submit" size="lg" className="w-full" disabled={submitting}>
         {submitting ? "Signing in..." : "Sign in"}

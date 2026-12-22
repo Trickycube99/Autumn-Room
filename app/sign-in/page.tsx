@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { SignInForm } from "@/components/auth/sign-in-form";
+import { isTrustedDeviceSessionEnabled } from "@/lib/env";
 import { getCurrentUser } from "@/server/auth/session";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +28,10 @@ export default async function SignInPage({
       </header>
 
       <div className="rounded-md border border-border bg-card p-6">
-        <SignInForm initialReason={params.reason} />
+        <SignInForm
+          initialReason={params.reason}
+          trustedDeviceEnabled={isTrustedDeviceSessionEnabled()}
+        />
       </div>
     </main>
   );
