@@ -36,6 +36,20 @@
       "when": 1797956910362,
       "tag": "0004_tax_rates_overlap_constraint",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797957428732,
+      "tag": "0005_menu_catalog",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797957429666,
+      "tag": "0006_modifiers_overlap_constraint",
+      "breakpoints": true
     }
   ]
 }

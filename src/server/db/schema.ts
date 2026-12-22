@@ -304,6 +304,135 @@ export const invoiceSequences = pgTable(
   ],
 );
 
+// ---------------------------------------------------------------------------
+// Section 3 (WP-03): Products, variants, modifier groups, modifiers
+// ---------------------------------------------------------------------------
+
+export const products = pgTable(
+  "products",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id),
+    categoryId: uuid("category_id")
+      .notNull()
+      .references(() => categories.id),
+    sku: text("sku").notNull(),
+    name: text("name").notNull(),
+    description: text("description"),
+    basePricePaise: bigint("base_price_paise", { mode: "bigint" }).notNull(),
+    taxCategoryId: uuid("tax_category_id")
+      .notNull()
+      .references(() => taxCategories.id),
+    hsnCode: text("hsn_code"),
+    isAvailable: boolean("is_available").notNull().default(true),
+    isActive: boolean("is_active").notNull().default(true),
+    imageUrl: text("image_url"),
+    station: text("station"),
+    requiresItemCompletion: boolean("requires_item_completion").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique("products_business_sku_unique").on(table.businessId, table.sku),
+    check("products_base_price_paise_check", sql`${table.basePricePaise} >= 0`),
+    index("products_category_idx").on(table.businessId, table.categoryId),
+  ],
+);
+
+export const productVariants = pgTable(
+  "product_variants",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id),
+    name: text("name").notNull(),
+    priceDeltaPaise: bigint("price_delta_paise", { mode: "bigint" })
+      .notNull()
+      .default(sql`0`),
+    isActive: boolean("is_active").notNull().default(true),
+    sortOrder: integer("sort_order").notNull().default(0),
+  },
+  (table) => [index("product_variants_product_idx").on(table.productId)],
+);
+
+export const modifierGroups = pgTable(
+  "modifier_groups",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id),
+    name: text("name").notNull(),
+    minSelect: integer("min_select").notNull().default(0),
+    maxSelect: integer("max_select").notNull().default(1),
+  },
+  (table) => [
+    check("modifier_groups_min_select_check", sql`${table.minSelect} >= 0`),
+    check("modifier_groups_max_ge_min_check", sql`${table.maxSelect} >= ${table.minSelect}`),
+  ],
+);
+
+export const modifiers = pgTable(
+  "modifiers",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    modifierGroupId: uuid("modifier_group_id")
+      .notNull()
+      .references(() => modifierGroups.id),
+    /** Groups versioned rows of the same logical modifier across price changes (DEC-08 / MEN-03). */
+    logicalId: uuid("logical_id").defaultRandom().notNull(),
+    version: integer("version").notNull().default(1),
+    name: text("name").notNull(),
+    kind: text("kind").notNull(),
+    priceDeltaPaise: bigint("price_delta_paise", { mode: "bigint" })
+      .notNull()
+      .default(sql`0`),
+    /** Nullable until WP-12 creates `ingredients` and attaches the FK (DEC-07). */
+    ingredientId: uuid("ingredient_id"),
+    qtyDelta: numeric("qty_delta", { precision: 12, scale: 3 }),
+    effectiveFrom: date("effective_from", { mode: "string" })
+      .notNull()
+      .default(sql`CURRENT_DATE`),
+    effectiveTo: date("effective_to", { mode: "string" }),
+    isActive: boolean("is_active").notNull().default(true),
+  },
+  (table) => [
+    check("modifiers_kind_check", sql`${table.kind} IN ('ADD_ON','REMOVE','PREP_NOTE')`),
+    check("modifiers_version_check", sql`${table.version} >= 1`),
+    check(
+      "modifiers_effective_range_check",
+      sql`${table.effectiveTo} IS NULL OR ${table.effectiveTo} > ${table.effectiveFrom}`,
+    ),
+    index("modifiers_group_idx").on(table.modifierGroupId),
+    uniqueIndex("modifiers_logical_version_unique").on(table.logicalId, table.version),
+    uniqueIndex("modifiers_active_open_unique")
+      .on(table.logicalId)
+      .where(sql`${table.effectiveTo} IS NULL`),
+  ],
+);
+
+export const productModifierGroups = pgTable(
+  "product_modifier_groups",
+  {
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id),
+    modifierGroupId: uuid("modifier_group_id")
+      .notNull()
+      .references(() => modifierGroups.id),
+    sortOrder: integer("sort_order").notNull().default(0),
+  },
+  (table) => [
+    primaryKey({
+      name: "product_modifier_groups_pkey",
+      columns: [table.productId, table.modifierGroupId],
+    }),
+  ],
+);
+
 export type Business = typeof businesses.$inferSelect;
 export type Role = typeof roles.$inferSelect;
 export type User = typeof users.$inferSelect;
@@ -317,3 +446,8 @@ export type OrderTarget = typeof orderTargets.$inferSelect;
 export type TaxCategory = typeof taxCategories.$inferSelect;
 export type TaxRate = typeof taxRates.$inferSelect;
 export type InvoiceSequence = typeof invoiceSequences.$inferSelect;
+export type Product = typeof products.$inferSelect;
+export type ProductVariant = typeof productVariants.$inferSelect;
+export type ModifierGroup = typeof modifierGroups.$inferSelect;
+export type Modifier = typeof modifiers.$inferSelect;
+export type ProductModifierGroup = typeof productModifierGroups.$inferSelect;
