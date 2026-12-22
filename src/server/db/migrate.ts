@@ -1,8 +1,11 @@
-import "dotenv/config";
+import { config } from "dotenv";
 import path from "path";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
+
+config({ path: path.resolve(process.cwd(), ".env.local") });
+config();
 
 async function runMigrations() {
   const databaseUrl = process.env.DATABASE_URL?.trim();

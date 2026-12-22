@@ -14,21 +14,14 @@ test("home page renders without horizontal scroll", async ({ page }) => {
   expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.clientWidth);
 });
 
-test("/health endpoint returns JSON status", async ({ request }) => {
+test("/health endpoint returns 200 with db up status", async ({ request }) => {
   const response = await request.get("/health");
   const body = await response.json();
 
+  expect(response.status()).toBe(200);
+  expect(body.status).toBe("ok");
   expect(body).toHaveProperty("version");
   expect(body).toHaveProperty("timestamp");
-  expect(body).toHaveProperty("db.status");
-  expect(body).toHaveProperty("db.latencyMs");
-
-  if (response.status() === 200) {
-    expect(body.status).toBe("ok");
-    expect(body.db.status).toBe("up");
-  } else {
-    expect(response.status()).toBe(503);
-    expect(body.status).toBe("error");
-    expect(body.db.status).toBe("down");
-  }
+  expect(body.db.status).toBe("up");
+  expect(typeof body.db.latencyMs).toBe("number");
 });
