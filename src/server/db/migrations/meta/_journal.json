@@ -71,6 +71,13 @@
       "when": 1797958232861,
       "tag": "0009_orders_sequence_and_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797959225669,
+      "tag": "0010_orders_list_view_and_realtime",
+      "breakpoints": true
     }
   ]
 }
