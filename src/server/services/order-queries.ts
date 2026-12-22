@@ -14,11 +14,20 @@ import type { AuthenticatedUser } from "@/server/auth/session";
 import type { Database } from "@/server/db";
 import {
   auditLogs,
+  businessSettings,
+  invoices,
   orderItemModifiers,
   orderItems,
   orderStatusEvents,
+  payments,
+  refunds,
   users,
 } from "@/server/db/schema";
+import type {
+  SerializedInvoice,
+  SerializedPayment,
+  SerializedRefund,
+} from "./billing";
 import { canSeeUnmaskedContact } from "./customers";
 
 export interface OrderListFilters {
@@ -152,6 +161,16 @@ export interface OrderDetailDTO {
   commissionPaise?: string | null;
   commissionBps?: number | null;
   settlementStatus?: string | null;
+  payments?: SerializedPayment[];
+  refunds?: SerializedRefund[];
+  invoices?: SerializedInvoice[];
+  managerRefundLimitPaise?: string;
+  maxDiscountPercent?: string;
+  canRecordPayment?: boolean;
+  canIssueRefund?: boolean;
+  canRefundUnlimited?: boolean;
+  canApplyDiscount?: boolean;
+  canVoidInvoice?: boolean;
   items: OrderDetailItemDTO[];
   timeline: OrderTimelineEventDTO[];
   auditHistory?: OrderAuditEntryDTO[];
@@ -594,6 +613,32 @@ export async function getOrderDetail(
   }
 
   if (canViewFinancial) {
+    const [payRows, refRows, invRows, [settingsRow]] = await Promise.all([
+      db
+        .select()
+        .from(payments)
+        .where(eq(payments.orderId, row.id))
+        .orderBy(asc(payments.createdAt)),
+      db
+        .select()
+        .from(refunds)
+        .where(eq(refunds.orderId, row.id))
+        .orderBy(asc(refunds.createdAt)),
+      db
+        .select()
+        .from(invoices)
+        .where(eq(invoices.orderId, row.id))
+        .orderBy(asc(invoices.issuedAt)),
+      db
+        .select({
+          managerRefundLimitPaise: businessSettings.managerRefundLimitPaise,
+          maxDiscountPercent: businessSettings.maxDiscountPercent,
+        })
+        .from(businessSettings)
+        .where(eq(businessSettings.businessId, actor.businessId))
+        .limit(1),
+    ]);
+
     detail.paymentState = row.payment_state;
     detail.subtotalPaise = row.subtotal_paise.toString();
     detail.discountPaise = row.discount_paise.toString();
@@ -601,6 +646,49 @@ export async function getOrderDetail(
     detail.taxPaise = row.tax_paise.toString();
     detail.totalPaise = row.total_paise.toString();
     detail.amountPaidPaise = row.amount_paid_paise.toString();
+    detail.payments = payRows.map((p) => ({
+      id: p.id,
+      orderId: p.orderId,
+      method: p.method,
+      amountPaise: p.amountPaise.toString(),
+      reference: p.reference,
+      cashSessionId: p.cashSessionId,
+      recordedBy: p.recordedBy,
+      createdAt: p.createdAt.toISOString(),
+    }));
+    detail.refunds = refRows.map((r) => ({
+      id: r.id,
+      orderId: r.orderId,
+      originalPaymentId: r.originalPaymentId,
+      amountPaise: r.amountPaise.toString(),
+      method: r.method,
+      reason: r.reason,
+      approvedBy: r.approvedBy,
+      cashSessionId: r.cashSessionId,
+      issuedBy: r.issuedBy,
+      createdAt: r.createdAt.toISOString(),
+    }));
+    detail.invoices = invRows.map((i) => ({
+      id: i.id,
+      orderId: i.orderId,
+      invoiceNumber: i.invoiceNumber,
+      financialYear: i.financialYear,
+      sequenceNo: i.sequenceNo.toString(),
+      status: i.status === "VOID" ? "VOID" : "ISSUED",
+      issuedAt: i.issuedAt.toISOString(),
+      voidedAt: i.voidedAt ? i.voidedAt.toISOString() : null,
+      voidReason: i.voidReason,
+      snapshotJson: i.snapshotJson as Record<string, unknown>,
+    }));
+    detail.managerRefundLimitPaise = (settingsRow?.managerRefundLimitPaise ?? 50000n).toString();
+    detail.maxDiscountPercent = settingsRow?.maxDiscountPercent ?? "10.00";
+    detail.canRecordPayment = actor.permissions.has("payment.record");
+    detail.canIssueRefund =
+      actor.permissions.has("refund.issue") || actor.permissions.has("refund.issue_unlimited");
+    detail.canRefundUnlimited = actor.permissions.has("refund.issue_unlimited");
+    detail.canApplyDiscount = actor.permissions.has("discount.apply");
+    detail.canVoidInvoice = actor.permissions.has("order.cancel_post_prep");
+
     if (row.channel === "ZOMATO" || row.channel === "SWIGGY") {
       detail.aggregatorReportedTotalPaise =
         row.aggregator_reported_total_paise !== null &&
