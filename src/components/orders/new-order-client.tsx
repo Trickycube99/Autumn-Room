@@ -305,7 +305,9 @@ export function NewOrderClient({ catalog, initialSource }: NewOrderClientProps) 
   function updateQty(localId: string, delta: number) {
     setCart((prev) =>
       prev
-        .map((line) => (line.localId === localId ? { ...line, quantity: line.quantity + delta } : line))
+        .map((line) =>
+          line.localId === localId ? { ...line, quantity: line.quantity + delta } : line,
+        )
         .filter((line) => line.quantity > 0),
     );
   }
@@ -370,7 +372,15 @@ export function NewOrderClient({ catalog, initialSource }: NewOrderClientProps) 
       deliveryFeePaise,
       orderDate: catalog.orderDateIst,
     });
-  }, [cart, productsById, taxCatsById, groupsById, discountParse.paise, deliveryFeePaise, catalog.orderDateIst]);
+  }, [
+    cart,
+    productsById,
+    taxCatsById,
+    groupsById,
+    discountParse.paise,
+    deliveryFeePaise,
+    catalog.orderDateIst,
+  ]);
 
   async function handleSubmitOrder() {
     if (submitLockRef.current || submitting) return;
@@ -573,7 +583,11 @@ export function NewOrderClient({ catalog, initialSource }: NewOrderClientProps) 
                     }}
                     onBlur={() => void handleCustomerLookup()}
                   />
-                  <Button type="button" variant="outline" onClick={() => void handleCustomerLookup()}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => void handleCustomerLookup()}
+                  >
                     Look up
                   </Button>
                 </div>
@@ -591,7 +605,9 @@ export function NewOrderClient({ catalog, initialSource }: NewOrderClientProps) 
               </div>
             </div>
 
-            {lookupMessage ? <p className="text-xs text-muted-foreground">{lookupMessage}</p> : null}
+            {lookupMessage ? (
+              <p className="text-xs text-muted-foreground">{lookupMessage}</p>
+            ) : null}
 
             {!customerId ? (
               <label className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -917,12 +933,7 @@ export function NewOrderClient({ catalog, initialSource }: NewOrderClientProps) 
                   onChange={(e) =>
                     setPaymentMethod(
                       e.target.value as
-                        | "CASH"
-                        | "UPI"
-                        | "CARD"
-                        | "ONLINE_AGGREGATOR"
-                        | "OTHER"
-                        | "",
+                        "CASH" | "UPI" | "CARD" | "ONLINE_AGGREGATOR" | "OTHER" | "",
                     )
                   }
                 >

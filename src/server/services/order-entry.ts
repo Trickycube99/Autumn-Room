@@ -84,116 +84,124 @@ export async function getOrderEntryCatalog(
   requirePermission(actor, "order.create");
   const todayIst = toIstDateString(asOfDate);
 
-  const [catRows, prodRows, variantRows, linkRows, groupRows, modRows, taxCatRows, taxRateRows, areaRows, [settingsRow]] =
-    await Promise.all([
-      db
-        .select({ id: categories.id, name: categories.name })
-        .from(categories)
-        .where(and(eq(categories.businessId, actor.businessId), eq(categories.isActive, true)))
-        .orderBy(asc(categories.sortOrder), asc(categories.name)),
-      db
-        .select({
-          id: products.id,
-          categoryId: products.categoryId,
-          categoryName: categories.name,
-          sku: products.sku,
-          name: products.name,
-          description: products.description,
-          basePricePaise: products.basePricePaise,
-          taxCategoryId: products.taxCategoryId,
-        })
-        .from(products)
-        .innerJoin(categories, eq(categories.id, products.categoryId))
-        .where(
-          and(
-            eq(products.businessId, actor.businessId),
-            eq(products.isActive, true),
-            eq(products.isAvailable, true),
-            eq(categories.isActive, true),
-          ),
-        )
-        .orderBy(asc(categories.sortOrder), asc(products.name)),
-      db
-        .select({
-          id: productVariants.id,
-          productId: productVariants.productId,
-          name: productVariants.name,
-          priceDeltaPaise: productVariants.priceDeltaPaise,
-        })
-        .from(productVariants)
-        .innerJoin(products, eq(products.id, productVariants.productId))
-        .where(
-          and(eq(products.businessId, actor.businessId), eq(productVariants.isActive, true)),
-        )
-        .orderBy(asc(productVariants.sortOrder), asc(productVariants.name)),
-      db
-        .select({
-          productId: productModifierGroups.productId,
-          modifierGroupId: productModifierGroups.modifierGroupId,
-        })
-        .from(productModifierGroups)
-        .innerJoin(products, eq(products.id, productModifierGroups.productId))
-        .where(eq(products.businessId, actor.businessId))
-        .orderBy(asc(productModifierGroups.sortOrder)),
-      db
-        .select()
-        .from(modifierGroups)
-        .where(eq(modifierGroups.businessId, actor.businessId))
-        .orderBy(asc(modifierGroups.name)),
-      db
-        .select({
-          id: modifiers.id,
-          modifierGroupId: modifiers.modifierGroupId,
-          name: modifiers.name,
-          kind: modifiers.kind,
-          priceDeltaPaise: modifiers.priceDeltaPaise,
-        })
-        .from(modifiers)
-        .innerJoin(modifierGroups, eq(modifierGroups.id, modifiers.modifierGroupId))
-        .where(
-          and(
-            eq(modifierGroups.businessId, actor.businessId),
-            eq(modifiers.isActive, true),
-            lte(modifiers.effectiveFrom, todayIst),
-            or(isNull(modifiers.effectiveTo), gt(modifiers.effectiveTo, todayIst)),
-          ),
-        )
-        .orderBy(asc(modifiers.name)),
-      db
-        .select({ id: taxCategories.id, code: taxCategories.code, name: taxCategories.name })
-        .from(taxCategories)
-        .where(eq(taxCategories.businessId, actor.businessId))
-        .orderBy(asc(taxCategories.code)),
-      db
-        .select({
-          taxCategoryId: taxRates.taxCategoryId,
-          component: taxRates.component,
-          rateBps: taxRates.rateBps,
-          effectiveFrom: taxRates.effectiveFrom,
-          effectiveTo: taxRates.effectiveTo,
-        })
-        .from(taxRates)
-        .innerJoin(taxCategories, eq(taxCategories.id, taxRates.taxCategoryId))
-        .where(eq(taxCategories.businessId, actor.businessId))
-        .orderBy(asc(taxRates.component), asc(taxRates.effectiveFrom)),
-      db
-        .select({
-          id: deliveryAreas.id,
-          name: deliveryAreas.name,
-          deliveryFeePaise: deliveryAreas.deliveryFeePaise,
-        })
-        .from(deliveryAreas)
-        .where(and(eq(deliveryAreas.businessId, actor.businessId), eq(deliveryAreas.isActive, true)))
-        .orderBy(asc(deliveryAreas.name)),
-      db
-        .select({
-          defaultSource: businessSettings.defaultSource,
-          maxDiscountPercent: businessSettings.maxDiscountPercent,
-        })
-        .from(businessSettings)
-        .where(eq(businessSettings.businessId, actor.businessId))
-        .limit(1),
-    ]);
+  const [
+    catRows,
+    prodRows,
+    variantRows,
+    linkRows,
+    groupRows,
+    modRows,
+    taxCatRows,
+    taxRateRows,
+    areaRows,
+    [settingsRow],
+  ] = await Promise.all([
+    db
+      .select({ id: categories.id, name: categories.name })
+      .from(categories)
+      .where(and(eq(categories.businessId, actor.businessId), eq(categories.isActive, true)))
+      .orderBy(asc(categories.sortOrder), asc(categories.name)),
+    db
+      .select({
+        id: products.id,
+        categoryId: products.categoryId,
+        categoryName: categories.name,
+        sku: products.sku,
+        name: products.name,
+        description: products.description,
+        basePricePaise: products.basePricePaise,
+        taxCategoryId: products.taxCategoryId,
+      })
+      .from(products)
+      .innerJoin(categories, eq(categories.id, products.categoryId))
+      .where(
+        and(
+          eq(products.businessId, actor.businessId),
+          eq(products.isActive, true),
+          eq(products.isAvailable, true),
+          eq(categories.isActive, true),
+        ),
+      )
+      .orderBy(asc(categories.sortOrder), asc(products.name)),
+    db
+      .select({
+        id: productVariants.id,
+        productId: productVariants.productId,
+        name: productVariants.name,
+        priceDeltaPaise: productVariants.priceDeltaPaise,
+      })
+      .from(productVariants)
+      .innerJoin(products, eq(products.id, productVariants.productId))
+      .where(and(eq(products.businessId, actor.businessId), eq(productVariants.isActive, true)))
+      .orderBy(asc(productVariants.sortOrder), asc(productVariants.name)),
+    db
+      .select({
+        productId: productModifierGroups.productId,
+        modifierGroupId: productModifierGroups.modifierGroupId,
+      })
+      .from(productModifierGroups)
+      .innerJoin(products, eq(products.id, productModifierGroups.productId))
+      .where(eq(products.businessId, actor.businessId))
+      .orderBy(asc(productModifierGroups.sortOrder)),
+    db
+      .select()
+      .from(modifierGroups)
+      .where(eq(modifierGroups.businessId, actor.businessId))
+      .orderBy(asc(modifierGroups.name)),
+    db
+      .select({
+        id: modifiers.id,
+        modifierGroupId: modifiers.modifierGroupId,
+        name: modifiers.name,
+        kind: modifiers.kind,
+        priceDeltaPaise: modifiers.priceDeltaPaise,
+      })
+      .from(modifiers)
+      .innerJoin(modifierGroups, eq(modifierGroups.id, modifiers.modifierGroupId))
+      .where(
+        and(
+          eq(modifierGroups.businessId, actor.businessId),
+          eq(modifiers.isActive, true),
+          lte(modifiers.effectiveFrom, todayIst),
+          or(isNull(modifiers.effectiveTo), gt(modifiers.effectiveTo, todayIst)),
+        ),
+      )
+      .orderBy(asc(modifiers.name)),
+    db
+      .select({ id: taxCategories.id, code: taxCategories.code, name: taxCategories.name })
+      .from(taxCategories)
+      .where(eq(taxCategories.businessId, actor.businessId))
+      .orderBy(asc(taxCategories.code)),
+    db
+      .select({
+        taxCategoryId: taxRates.taxCategoryId,
+        component: taxRates.component,
+        rateBps: taxRates.rateBps,
+        effectiveFrom: taxRates.effectiveFrom,
+        effectiveTo: taxRates.effectiveTo,
+      })
+      .from(taxRates)
+      .innerJoin(taxCategories, eq(taxCategories.id, taxRates.taxCategoryId))
+      .where(eq(taxCategories.businessId, actor.businessId))
+      .orderBy(asc(taxRates.component), asc(taxRates.effectiveFrom)),
+    db
+      .select({
+        id: deliveryAreas.id,
+        name: deliveryAreas.name,
+        deliveryFeePaise: deliveryAreas.deliveryFeePaise,
+      })
+      .from(deliveryAreas)
+      .where(and(eq(deliveryAreas.businessId, actor.businessId), eq(deliveryAreas.isActive, true)))
+      .orderBy(asc(deliveryAreas.name)),
+    db
+      .select({
+        defaultSource: businessSettings.defaultSource,
+        maxDiscountPercent: businessSettings.maxDiscountPercent,
+      })
+      .from(businessSettings)
+      .where(eq(businessSettings.businessId, actor.businessId))
+      .limit(1),
+  ]);
 
   const variantsByProduct = new Map<string, OrderEntryProduct["variants"]>();
   for (const v of variantRows) {

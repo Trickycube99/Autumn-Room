@@ -11,7 +11,12 @@ export const dynamic = "force-dynamic";
 
 function parseInitialSource(raw: string | undefined, fallback: string): DirectOrderSource {
   const candidate = (raw ?? fallback).trim().toUpperCase();
-  if (candidate === "PHONE" || candidate === "WHATSAPP" || candidate === "WALK_IN" || candidate === "OTHER") {
+  if (
+    candidate === "PHONE" ||
+    candidate === "WHATSAPP" ||
+    candidate === "WALK_IN" ||
+    candidate === "OTHER"
+  ) {
     return candidate;
   }
   return "WALK_IN";

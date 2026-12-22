@@ -3,6 +3,7 @@ import path from "path";
 import { randomUUID } from "crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { calculateOrderSummary } from "@/lib/order-pricing";
 import { DEFAULT_ROLE_PERMISSIONS } from "@/lib/permissions";
 import type { AuthenticatedUser } from "@/server/auth/session";
 import { closeDatabase, getDb } from "@/server/db";
@@ -398,5 +399,51 @@ describeDb("WP-05 DB integration: order core, state machine, concurrency, DEC-12
     for (const num of orderNumbers) {
       expect(num).toMatch(/^AR-\d+$/);
     }
+  });
+
+  it("matches shared calculateOrderSummary preview exactly to stored order totals", async () => {
+    const db = getDb();
+    const preview = calculateOrderSummary({
+      lines: [
+        {
+          unitTotalPaise: 20000n,
+          quantity: 2,
+          taxCategory: {
+            code: `ORD_TAX_${tag}`,
+            rates: [
+              { component: "CGST", rateBps: 250, effectiveFrom: "2020-01-01", effectiveTo: null },
+              { component: "SGST", rateBps: 250, effectiveFrom: "2020-01-01", effectiveTo: null },
+            ],
+          },
+        },
+      ],
+      discountPaise: 4000n,
+      deliveryFeePaise: 3000n,
+      orderDate: new Date(),
+    });
+
+    const { body: stored } = await createOrder(
+      db,
+      {
+        channel: "PHONE",
+        fulfilment: "DELIVERY",
+        deliveryAddress: "77 Preview Street",
+        deliveryFeePaise: 3000n,
+        discountPaise: 4000n,
+        paymentState: "PAID",
+        paymentMethod: "UPI",
+        items: [{ productId: availableProductId, quantity: 2 }],
+      },
+      cashier,
+      `preview-match-${tag}`,
+    );
+
+    expect(stored.subtotalPaise).toBe(preview.subtotalPaise.toString());
+    expect(stored.discountPaise).toBe(preview.discountPaise.toString());
+    expect(stored.deliveryFeePaise).toBe(preview.deliveryFeePaise.toString());
+    expect(stored.taxPaise).toBe(preview.taxPaise.toString());
+    expect(stored.totalPaise).toBe(preview.totalPaise.toString());
+    expect(stored.paymentState).toBe("PAID");
+    expect(stored.amountPaidPaise).toBe("0"); // DEC-18 until WP-10 payments ledger
   });
 });

@@ -11,11 +11,7 @@ const lineSchema = z.object({
   variantId: z.string().uuid().nullable().optional(),
   modifierIds: z.array(z.string().uuid()).optional(),
   quantity: z.number().int().min(1).max(999),
-  lineDiscountPaise: z
-    .string()
-    .trim()
-    .regex(/^\d+$/)
-    .optional(),
+  lineDiscountPaise: z.string().trim().regex(/^\d+$/).optional(),
   notes: z.string().trim().max(300).nullable().optional(),
 });
 
@@ -28,16 +24,8 @@ const createOrderSchema = z.object({
   fulfilment: z.enum(["PICKUP", "DELIVERY"]),
   deliveryAddress: z.string().trim().max(400).nullable().optional(),
   deliveryAreaId: z.string().uuid().nullable().optional(),
-  deliveryFeePaise: z
-    .string()
-    .trim()
-    .regex(/^\d+$/)
-    .optional(),
-  discountPaise: z
-    .string()
-    .trim()
-    .regex(/^\d+$/)
-    .optional(),
+  deliveryFeePaise: z.string().trim().regex(/^\d+$/).optional(),
+  discountPaise: z.string().trim().regex(/^\d+$/).optional(),
   paymentState: z.enum(["UNPAID", "PARTIAL", "PAID"]).optional(),
   paymentMethod: z
     .enum(["CASH", "UPI", "CARD", "ONLINE_AGGREGATOR", "OTHER"])
