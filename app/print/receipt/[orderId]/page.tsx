@@ -98,13 +98,19 @@ export default async function PrintReceiptPage({
         >
           {/* Business identity */}
           <header className="space-y-0.5 border-b border-dashed border-black pb-2 text-center">
-            <h1 className={width === "58mm" ? "text-xs font-bold uppercase" : "text-sm font-bold uppercase"}>
+            <h1
+              className={
+                width === "58mm" ? "text-xs font-bold uppercase" : "text-sm font-bold uppercase"
+              }
+            >
               {receipt.business.name}
             </h1>
             {receipt.business.legalName && receipt.business.legalName !== receipt.business.name ? (
               <p>{receipt.business.legalName}</p>
             ) : null}
-            {receipt.business.address ? <p className="whitespace-pre-line">{receipt.business.address}</p> : null}
+            {receipt.business.address ? (
+              <p className="whitespace-pre-line">{receipt.business.address}</p>
+            ) : null}
             {receipt.business.phone ? <p>Tel: {receipt.business.phone}</p> : null}
             {receipt.business.gstin ? (
               <p className="font-semibold">GSTIN: {receipt.business.gstin}</p>
@@ -148,9 +154,7 @@ export default async function PrintReceiptPage({
                         {item.quantity}x {item.productName}
                         {item.variantName ? ` (${item.variantName})` : ""}
                       </p>
-                      <p className="opacity-80">
-                        @ {formatInr(BigInt(item.unitPricePaise))}
-                      </p>
+                      <p className="opacity-80">@ {formatInr(BigInt(item.unitPricePaise))}</p>
                       {item.modifiers.map((m, midx) => (
                         <p key={`${m.name}-${midx}`} className="pl-2 opacity-80">
                           + {m.name}
@@ -188,7 +192,11 @@ export default async function PrintReceiptPage({
               </div>
             ) : null}
             {receipt.taxBreakdown.map((t, idx) => (
-              <div key={`${t.component}-${t.rateBps}-${idx}`} className="flex justify-between" data-testid="receipt-tax-line">
+              <div
+                key={`${t.component}-${t.rateBps}-${idx}`}
+                className="flex justify-between"
+                data-testid="receipt-tax-line"
+              >
                 <span>
                   {t.component}
                   {t.rateBps > 0 ? ` (${formatBpsPercent(t.rateBps)})` : ""}

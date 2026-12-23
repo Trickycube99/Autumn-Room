@@ -219,7 +219,10 @@ test.describe("WP-06 manual order entry flows", () => {
     await page.getByRole("button", { name: "Create order" }).click();
     await expect(page.getByText("Order created")).toBeVisible();
     await expect(page.getByText(/^AR-\d+$/)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Print receipt" })).toBeDisabled();
+    // WP-11: Print receipt button is now enabled and links to /print/receipt/[orderId]
+    const printLink = page.getByRole("link", { name: "Print receipt" });
+    await expect(printLink).toBeVisible();
+    await expect(printLink).toHaveAttribute("href", /^\/print\/receipt\/[0-9a-f-]+$/i);
 
     const elapsedMs = Date.now() - startedAt;
     console.log(`[WP-06 ${testInfo.project.name}] Phone order scripted time: ${elapsedMs}ms`);
