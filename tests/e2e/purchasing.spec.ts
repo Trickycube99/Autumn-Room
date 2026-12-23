@@ -141,9 +141,24 @@ test.describe("WP-13 purchasing UI, immutability, and RBAC", () => {
     await page.getByRole("button", { name: "Create PO" }).click();
     await expect(page.getByText(/Created purchase order PO-/i)).toBeVisible();
 
-    // Receive goods against first visible PO
-    const recBtn = page.getByRole("button", { name: "Receive goods" }).first();
-    await recBtn.click();
+    // Receive goods against this test's own newly created PO (avoid parallel collision)
+    const poCard = page
+      .locator("tr, article, li, div")
+      .filter({ hasText: `E2E Mill ${tag}` })
+      .filter({ has: page.getByRole("button", { name: "Receive goods" }) })
+      .last();
+    await poCard.getByRole("button", { name: "Receive goods" }).click();
+    // Fill a future expiry date for any pre-filled perishable receipt line (e.g. demo Mint Coriander Mix)
+    const ingSelects = page.locator(
+      'select[aria-label^="Receipt line "][aria-label$=" ingredient"]',
+    );
+    const lineCount = await ingSelects.count();
+    for (let i = 0; i < lineCount; i += 1) {
+      const selectedText = await ingSelects.nth(i).locator("option:checked").textContent();
+      if (selectedText?.includes("perishable")) {
+        await page.getByLabel(`Receipt line ${i + 1} expiry date`).fill("2027-01-15");
+      }
+    }
     await page.getByRole("button", { name: "Post goods receipt" }).click();
     await expect(page.getByText(/Goods receipt posted/i)).toBeVisible();
 
