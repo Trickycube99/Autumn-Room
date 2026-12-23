@@ -35,7 +35,7 @@ export default async function SettingsPage() {
       </header>
 
       <SettingsNav active="overview" />
-      <SettingsWorkspace initialData={snapshot} isOwner={isOwner} />
+      <SettingsWorkspace initialData={snapshot} isOwner={isOwner} userId={user.id} />
     </main>
   );
 }

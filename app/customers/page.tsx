@@ -46,6 +46,7 @@ export default async function CustomersPage() {
         customerNoticeText={settingsRow?.customerNoticeText ?? null}
         canEditCustomer={user.permissions.has("customer.edit")}
         canManageAreas={canEditSetting(user, "operational")}
+        userId={user.id}
       />
     </main>
   );

@@ -32,7 +32,7 @@ export default async function MenuPage() {
         </Button>
       </header>
 
-      <MenuWorkspace initialData={snapshot} canManage={canManage} />
+      <MenuWorkspace initialData={snapshot} canManage={canManage} userId={user.id} />
     </main>
   );
 }

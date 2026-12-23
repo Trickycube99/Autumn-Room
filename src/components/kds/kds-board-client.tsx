@@ -15,7 +15,9 @@ import {
   WifiOff,
 } from "lucide-react";
 import { ChannelBadge } from "@/components/orders/order-badges";
+import { useConnection } from "@/components/pwa/connection-provider";
 import { Button } from "@/components/ui/button";
+import { getOfflineWriteError } from "@/lib/connectivity";
 import { formatIstDateTime, formatIstTime } from "@/lib/ist";
 import { getSupabaseBrowserClient } from "@/lib/supabase-browser";
 import type { KdsTicketDTO, KdsTicketsResponseDTO } from "@/server/services/kds";
@@ -56,6 +58,8 @@ function formatPrepTimer(prepStartedAt: string | null, nowMs: number): string {
 }
 
 export function KdsBoardClient({ initialData }: { initialData: KdsTicketsResponseDTO }) {
+  const { markSynced, reportOffline, reportReconnecting, registerReconnectListener } =
+    useConnection();
   const [data, setData] = useState<KdsTicketsResponseDTO>(initialData);
   const [connectionState, setConnectionState] = useState<KdsConnectionState>("CONNECTING");
   const [soundEnabled, setSoundEnabled] = useState(false);
@@ -99,6 +103,7 @@ export function KdsBoardClient({ initialData }: { initialData: KdsTicketsRespons
   const fetchTickets = useCallback(async (isManualReconnect = false) => {
     if (typeof navigator !== "undefined" && !navigator.onLine) {
       setConnectionState("DISCONNECTED");
+      reportOffline();
       return;
     }
 
@@ -107,6 +112,7 @@ export function KdsBoardClient({ initialData }: { initialData: KdsTicketsRespons
       if (!response.ok) {
         if (response.status >= 500 || response.status === 0) {
           setConnectionState("DISCONNECTED");
+          reportOffline();
         }
         return;
       }
@@ -124,18 +130,30 @@ export function KdsBoardClient({ initialData }: { initialData: KdsTicketsRespons
       seenIdsRef.current = incomingIds;
       setData(payload);
       setErrorMsg(null);
+      markSynced(payload.syncedAt);
       setConnectionState((prev) =>
         isManualReconnect || prev === "DISCONNECTED" ? "POLLING" : prev,
       );
     } catch {
       setConnectionState("DISCONNECTED");
+      reportOffline();
     }
-  }, []);
+  }, [markSynced, reportOffline]);
+
+  // Register KDS refresh with global ConnectionProvider reconnect flow (WP-18)
+  useEffect(() => {
+    markSynced(initialData.syncedAt);
+    return registerReconnectListener(() => fetchTickets(true));
+  }, [initialData.syncedAt, markSynced, registerReconnectListener, fetchTickets]);
 
   // Browser online/offline detection (KDS-06)
   useEffect(() => {
-    const handleOffline = () => setConnectionState("DISCONNECTED");
+    const handleOffline = () => {
+      setConnectionState("DISCONNECTED");
+      reportOffline();
+    };
     const handleOnline = () => {
+      reportReconnecting();
       void fetchTickets(true);
       setReconnectToken((t) => t + 1);
     };
@@ -143,12 +161,13 @@ export function KdsBoardClient({ initialData }: { initialData: KdsTicketsRespons
     window.addEventListener("online", handleOnline);
     if (typeof navigator !== "undefined" && !navigator.onLine) {
       setConnectionState("DISCONNECTED");
+      reportOffline();
     }
     return () => {
       window.removeEventListener("offline", handleOffline);
       window.removeEventListener("online", handleOnline);
     };
-  }, [fetchTickets]);
+  }, [fetchTickets, reportOffline, reportReconnecting]);
 
   // Supabase Realtime subscription on `orders` (refetch trigger only)
   useEffect(() => {
@@ -237,6 +256,13 @@ export function KdsBoardClient({ initialData }: { initialData: KdsTicketsRespons
   }
 
   async function handleTransition(ticket: KdsTicketDTO, to: "ACCEPTED" | "PREPARING" | "READY") {
+    const offlineError = getOfflineWriteError();
+    if (offlineError) {
+      setConnectionState("DISCONNECTED");
+      reportOffline();
+      setErrorMsg(offlineError);
+      return;
+    }
     setBusyId(ticket.id);
     setErrorMsg(null);
     try {

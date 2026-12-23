@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { RefreshCw, Search, Wifi, WifiOff } from "lucide-react";
+import { useConnection } from "@/components/pwa/connection-provider";
 import { Button } from "@/components/ui/button";
 import { formatIstTime } from "@/lib/ist";
 import { formatInr } from "@/lib/money";
@@ -42,6 +43,7 @@ export function OrdersQueueClient({
   initialSelectedOrderId = null,
 }: OrdersQueueClientProps) {
   const router = useRouter();
+  const { markSynced, reportOffline, registerReconnectListener } = useConnection();
   const [data, setData] = useState<OrderListResponseDTO>(initialData);
   const [statusFilter, setStatusFilter] = useState<OrderStatus | "ALL">("ALL");
   const [channelFilter, setChannelFilter] = useState<OrderChannel | "ALL">("ALL");
@@ -86,6 +88,10 @@ export function OrdersQueueClient({
       const controller = new AbortController();
       fetchAbortRef.current = controller;
 
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        reportOffline();
+        return;
+      }
       if (!silent) {
         setLoading(true);
       }
@@ -111,10 +117,12 @@ export function OrdersQueueClient({
           return;
         }
         setData(payload);
+        markSynced();
       } catch (err) {
         if (err instanceof DOMException && err.name === "AbortError") {
           return;
         }
+        reportOffline();
         setErrorMsg("Unable to refresh orders. Retrying shortly.");
       } finally {
         if (!silent) {
@@ -122,8 +130,14 @@ export function OrdersQueueClient({
         }
       }
     },
-    [],
+    [markSynced, reportOffline],
   );
+
+  // Register immediate refresh with global ConnectionProvider on reconnect (WP-18)
+  useEffect(() => {
+    markSynced();
+    return registerReconnectListener(() => fetchOrders(undefined, true));
+  }, [markSynced, registerReconnectListener, fetchOrders]);
 
   const fetchOrderDetail = useCallback(async (orderId: string, silent = false) => {
     if (!silent) {

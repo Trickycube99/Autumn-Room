@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
+import { DraftNotice } from "@/components/pwa/draft-notice";
+import { useFormDraft } from "@/components/pwa/use-form-draft";
 import { Button } from "@/components/ui/button";
+import { getOfflineWriteError } from "@/lib/connectivity";
 import { formatInr, parseRupeesToPaise } from "@/lib/money";
 import type { SerializedCustomer } from "@/server/services/customers";
 
@@ -46,6 +49,7 @@ export interface CustomersWorkspaceProps {
   customerNoticeText: string | null;
   canEditCustomer: boolean;
   canManageAreas: boolean;
+  userId?: string;
 }
 
 export function CustomersWorkspace({
@@ -54,6 +58,7 @@ export function CustomersWorkspace({
   customerNoticeText,
   canEditCustomer,
   canManageAreas,
+  userId = "anonymous",
 }: CustomersWorkspaceProps) {
   const [customers, setCustomers] = useState(initialCustomers);
   const [areas, setAreas] = useState(initialAreas);
@@ -69,6 +74,19 @@ export function CustomersWorkspace({
   const [areaName, setAreaName] = useState("");
   const [areaFee, setAreaFee] = useState("0.00");
   const [areaFeedback, setAreaFeedback] = useState<Feedback>(null);
+
+  const customerDraft = useFormDraft({
+    formName: "customer-create",
+    userId,
+    disabled: !canEditCustomer,
+    currentData: { name, phone, notes },
+    hasContent: (d) => d.name.trim().length > 0 || d.phone.trim().length > 0 || d.notes.trim().length > 0,
+    onRestore: (d) => {
+      setName(d.name);
+      setPhone(d.phone);
+      setNotes(d.notes);
+    },
+  });
 
   async function refreshCustomers(query = search) {
     const qs = new URLSearchParams();
@@ -91,6 +109,11 @@ export function CustomersWorkspace({
   async function handleCreateCustomer(e: FormEvent) {
     e.preventDefault();
     setCustFeedback(null);
+    const offlineError = getOfflineWriteError();
+    if (offlineError) {
+      setCustFeedback({ kind: "error", message: offlineError });
+      return;
+    }
     const res = await fetch("/api/customers", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -108,6 +131,7 @@ export function CustomersWorkspace({
     setName("");
     setPhone("");
     setNotes("");
+    await customerDraft.clear();
     setCustFeedback({ kind: "success", message: "Customer created." });
     await refreshCustomers();
   }
@@ -155,6 +179,14 @@ export function CustomersWorkspace({
 
   return (
     <div className="space-y-8">
+      {customerDraft.pendingDraft ? (
+        <DraftNotice
+          savedAt={customerDraft.pendingDraft.savedAt}
+          label="customer form draft"
+          onRestore={customerDraft.restore}
+          onDiscard={() => void customerDraft.discard()}
+        />
+      ) : null}
       {customerNoticeText ? (
         <aside className="rounded-md border border-border bg-secondary px-4 py-3 text-sm text-secondary-foreground">
           <span className="font-medium">Privacy notice: </span>

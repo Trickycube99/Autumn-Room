@@ -1,7 +1,10 @@
 "use client";
 
 import { type FormEvent, useState } from "react";
+import { DraftNotice } from "@/components/pwa/draft-notice";
+import { useFormDraft } from "@/components/pwa/use-form-draft";
 import { Button } from "@/components/ui/button";
+import { getOfflineWriteError } from "@/lib/connectivity";
 import { formatBpsPercent, formatInr, parseRupeesToPaise } from "@/lib/money";
 import type { SerializedSettingsSnapshot } from "@/server/services/settings";
 
@@ -31,6 +34,7 @@ function paiseToRupeeInput(paiseStr: string): string {
 export interface SettingsWorkspaceProps {
   initialData: SerializedSettingsSnapshot;
   isOwner: boolean;
+  userId?: string;
 }
 
 type Feedback = { kind: "success" | "error"; message: string } | null;
@@ -60,7 +64,11 @@ function StatusBanner({ feedback }: { feedback: Feedback }) {
 const inputCls =
   "block h-10 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60";
 
-export function SettingsWorkspace({ initialData, isOwner }: SettingsWorkspaceProps) {
+export function SettingsWorkspace({
+  initialData,
+  isOwner,
+  userId = "anonymous",
+}: SettingsWorkspaceProps) {
   const [data, setData] = useState<SerializedSettingsSnapshot>(initialData);
 
   // Business profile
@@ -118,6 +126,39 @@ export function SettingsWorkspace({ initialData, isOwner }: SettingsWorkspacePro
   const [effectiveTo, setEffectiveTo] = useState("");
   const [taxRateFeedback, setTaxRateFeedback] = useState<Feedback>(null);
 
+  const settingsDraft = useFormDraft({
+    formName: "settings-workspace",
+    userId,
+    currentData: {
+      profileName,
+      legalName,
+      gstin,
+      phone,
+      email,
+      address,
+      invoicePrefix,
+      maxDiscountPercent,
+      customerNoticeText,
+    },
+    hasContent: (d) =>
+      d.profileName !== initialData.business.name ||
+      d.gstin !== (initialData.business.gstin ?? "") ||
+      d.customerNoticeText !== (initialData.settings.customerNoticeText ?? "") ||
+      d.maxDiscountPercent !== initialData.settings.maxDiscountPercent ||
+      d.address !== (initialData.business.address ?? ""),
+    onRestore: (d) => {
+      setProfileName(d.profileName);
+      setLegalName(d.legalName);
+      setGstin(d.gstin);
+      setPhone(d.phone);
+      setEmail(d.email);
+      setAddress(d.address);
+      setInvoicePrefix(d.invoicePrefix);
+      setMaxDiscountPercent(d.maxDiscountPercent);
+      setCustomerNoticeText(d.customerNoticeText);
+    },
+  });
+
   async function refreshSettings() {
     const res = await fetch("/api/settings");
     if (res.ok) {
@@ -132,6 +173,11 @@ export function SettingsWorkspace({ initialData, isOwner }: SettingsWorkspacePro
   async function handleSaveProfile(e: FormEvent) {
     e.preventDefault();
     setProfileFeedback(null);
+    const offlineError = getOfflineWriteError();
+    if (offlineError) {
+      setProfileFeedback({ kind: "error", message: offlineError });
+      return;
+    }
     const res = await fetch("/api/settings/profile", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -151,12 +197,18 @@ export function SettingsWorkspace({ initialData, isOwner }: SettingsWorkspacePro
       return;
     }
     setProfileFeedback({ kind: "success", message: "Business profile saved." });
+    await settingsDraft.clear();
     await refreshSettings();
   }
 
   async function handleSaveOperational(e: FormEvent) {
     e.preventDefault();
     setOpsFeedback(null);
+    const offlineError = getOfflineWriteError();
+    if (offlineError) {
+      setOpsFeedback({ kind: "error", message: offlineError });
+      return;
+    }
 
     const payload: Record<string, unknown> = {
       defaultSource,
@@ -306,6 +358,14 @@ export function SettingsWorkspace({ initialData, isOwner }: SettingsWorkspacePro
 
   return (
     <div className="space-y-8">
+      {settingsDraft.pendingDraft ? (
+        <DraftNotice
+          savedAt={settingsDraft.pendingDraft.savedAt}
+          label="settings draft"
+          onRestore={settingsDraft.restore}
+          onDiscard={() => void settingsDraft.discard()}
+        />
+      ) : null}
       {/* 1. Business profile & invoice identity */}
       <section
         id="business-profile"

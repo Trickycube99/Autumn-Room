@@ -53,7 +53,7 @@ export default async function NewOrderPage({
         </Button>
       </header>
 
-      <NewOrderClient catalog={catalog} initialSource={initialSource} />
+      <NewOrderClient catalog={catalog} initialSource={initialSource} userId={user.id} />
     </main>
   );
 }

@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { DraftNotice } from "@/components/pwa/draft-notice";
 import { Button } from "@/components/ui/button";
+import { getOfflineWriteError } from "@/lib/connectivity";
+import { DRAFT_SAVE_INTERVAL_MS } from "@/lib/draft-store";
 import {
   formatBpsPercent,
   formatInr,
@@ -17,6 +20,7 @@ import {
   type DirectOrderSource,
   type DraftCartLine,
   type NewOrderDraftData,
+  type StoredOrderDraft,
 } from "@/lib/order-draft";
 import { calculateOrderSummary, parsePercentStringToBps } from "@/lib/order-pricing";
 import type { OrderEntryCatalog, OrderEntryProduct } from "@/server/services/order-entry";
@@ -56,9 +60,14 @@ interface ConfirmedOrder {
 export interface NewOrderClientProps {
   catalog: OrderEntryCatalog;
   initialSource: DirectOrderSource;
+  userId?: string;
 }
 
-export function NewOrderClient({ catalog, initialSource }: NewOrderClientProps) {
+export function NewOrderClient({
+  catalog,
+  initialSource,
+  userId = "anonymous",
+}: NewOrderClientProps) {
   const [channel, setChannel] = useState<DirectOrderSource>(initialSource);
   const [customerId, setCustomerId] = useState<string | null>(null);
   const [customerName, setCustomerName] = useState("");
@@ -99,6 +108,7 @@ export function NewOrderClient({ catalog, initialSource }: NewOrderClientProps) 
     orderNumber: string;
   } | null>(null);
 
+  const [pendingDraft, setPendingDraft] = useState<StoredOrderDraft | null>(null);
   const [draftNotice, setDraftNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -125,39 +135,17 @@ export function NewOrderClient({ catalog, initialSource }: NewOrderClientProps) 
     [catalog.deliveryAreas],
   );
 
-  // Restore draft from IndexedDB on mount
+  // Check IndexedDB for an unsaved draft on mount — OFFER Restore/Discard, never restore silently (WP-18).
   useEffect(() => {
     let active = true;
-    void loadOrderDraft()
+    void loadOrderDraft(userId)
       .then((stored) => {
         if (!active || !stored) return;
-        const d = stored.data;
-        if (!hasDraftContent(d)) return;
-        setChannel(d.channel);
-        setCustomerId(d.customerId);
-        setCustomerName(d.customerName);
-        setCustomerPhone(d.customerPhone);
-        setCreateCustomerIfMissing(d.createCustomerIfMissing);
-        setFulfilment(d.fulfilment);
-        setDeliveryAddress(d.deliveryAddress);
-        setDeliveryAreaId(d.deliveryAreaId);
-        setDiscountRupees(d.discountRupees);
-        setPaymentState(d.paymentState);
-        setPaymentMethod(d.paymentMethod);
-        setNotes(d.notes);
-        setCart(d.cart);
-        if (d.aggregatorOrderRef !== undefined) setAggregatorOrderRef(d.aggregatorOrderRef);
-        if (d.aggregatorReportedTotalRupees !== undefined) {
-          setAggregatorReportedTotalRupees(d.aggregatorReportedTotalRupees);
+        if (!hasDraftContent(stored.data)) {
+          void clearOrderDraft(userId);
+          return;
         }
-        if (d.commissionMode !== undefined) setCommissionMode(d.commissionMode);
-        if (d.commissionInput !== undefined) setCommissionInput(d.commissionInput);
-        if (d.settlementStatus !== undefined) setSettlementStatus(d.settlementStatus);
-        const restoredAt = new Date(stored.savedAt).toLocaleTimeString("en-IN", {
-          hour: "2-digit",
-          minute: "2-digit",
-        });
-        setDraftNotice(`Draft restored from ${restoredAt}.`);
+        setPendingDraft(stored);
       })
       .finally(() => {
         draftLoadedRef.current = true;
@@ -165,7 +153,7 @@ export function NewOrderClient({ catalog, initialSource }: NewOrderClientProps) 
     return () => {
       active = false;
     };
-  }, []);
+  }, [userId]);
 
   const currentDraftData: NewOrderDraftData = useMemo(
     () => ({
@@ -213,27 +201,63 @@ export function NewOrderClient({ catalog, initialSource }: NewOrderClientProps) 
   const latestDraftRef = useRef(currentDraftData);
   latestDraftRef.current = currentDraftData;
 
-  // Save draft to IndexedDB every 3 seconds + on pagehide
+  // Save draft to IndexedDB every 3 seconds + on pagehide (skip while an unacted pendingDraft exists)
+  const pendingDraftRef = useRef<StoredOrderDraft | null>(null);
+  pendingDraftRef.current = pendingDraft;
+
   useEffect(() => {
     if (confirmedOrder) return;
 
     const persist = () => {
       if (!draftLoadedRef.current) return;
+      if (pendingDraftRef.current && !hasDraftContent(latestDraftRef.current)) return;
       if (hasDraftContent(latestDraftRef.current)) {
-        void saveOrderDraft(latestDraftRef.current);
+        void saveOrderDraft(latestDraftRef.current, userId);
       }
     };
 
-    const interval = window.setInterval(persist, 3000);
+    const interval = window.setInterval(persist, DRAFT_SAVE_INTERVAL_MS);
     window.addEventListener("pagehide", persist);
     return () => {
       window.clearInterval(interval);
       window.removeEventListener("pagehide", persist);
     };
-  }, [confirmedOrder]);
+  }, [confirmedOrder, userId]);
+
+  function handleRestoreDraft() {
+    if (!pendingDraft) return;
+    const d = pendingDraft.data;
+    setChannel(d.channel);
+    setCustomerId(d.customerId);
+    setCustomerName(d.customerName);
+    setCustomerPhone(d.customerPhone);
+    setCreateCustomerIfMissing(d.createCustomerIfMissing);
+    setFulfilment(d.fulfilment);
+    setDeliveryAddress(d.deliveryAddress);
+    setDeliveryAreaId(d.deliveryAreaId);
+    setDiscountRupees(d.discountRupees);
+    setPaymentState(d.paymentState);
+    setPaymentMethod(d.paymentMethod);
+    setNotes(d.notes);
+    setCart(d.cart);
+    if (d.aggregatorOrderRef !== undefined) setAggregatorOrderRef(d.aggregatorOrderRef);
+    if (d.aggregatorReportedTotalRupees !== undefined) {
+      setAggregatorReportedTotalRupees(d.aggregatorReportedTotalRupees);
+    }
+    if (d.commissionMode !== undefined) setCommissionMode(d.commissionMode);
+    if (d.commissionInput !== undefined) setCommissionInput(d.commissionInput);
+    if (d.settlementStatus !== undefined) setSettlementStatus(d.settlementStatus);
+    const restoredAt = new Date(pendingDraft.savedAt).toLocaleTimeString("en-IN", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    setPendingDraft(null);
+    setDraftNotice(`Draft restored from ${restoredAt}.`);
+  }
 
   async function handleDiscardDraft() {
-    await clearOrderDraft();
+    await clearOrderDraft(userId);
+    setPendingDraft(null);
     setDraftNotice(null);
     setChannel(initialSource);
     setCustomerId(null);
@@ -482,6 +506,16 @@ export function NewOrderClient({ catalog, initialSource }: NewOrderClientProps) 
     setError(null);
     setDuplicateOrderLink(null);
 
+    // WP-18 / D6: Never send or queue a write while offline; keep form data in draft.
+    const offlineError = getOfflineWriteError();
+    if (offlineError) {
+      if (hasDraftContent(latestDraftRef.current)) {
+        void saveOrderDraft(latestDraftRef.current, userId);
+      }
+      setError(offlineError);
+      return;
+    }
+
     if (cart.length === 0) {
       setError("Add at least one item before creating the order.");
       return;
@@ -577,7 +611,7 @@ export function NewOrderClient({ catalog, initialSource }: NewOrderClientProps) 
         return;
       }
 
-      await clearOrderDraft();
+      await clearOrderDraft(userId);
       setConfirmedOrder(body.order);
     } catch {
       setError("Network error. Your draft is saved — retry safely.");
@@ -655,6 +689,15 @@ export function NewOrderClient({ catalog, initialSource }: NewOrderClientProps) 
 
   return (
     <div className="space-y-4">
+      {pendingDraft ? (
+        <DraftNotice
+          savedAt={pendingDraft.savedAt}
+          label="order draft"
+          onRestore={handleRestoreDraft}
+          onDiscard={handleDiscardDraft}
+        />
+      ) : null}
+
       {draftNotice ? (
         <div
           role="status"

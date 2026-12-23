@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { DraftNotice } from "@/components/pwa/draft-notice";
+import { useFormDraft } from "@/components/pwa/use-form-draft";
 import { Button } from "@/components/ui/button";
+import { getOfflineWriteError } from "@/lib/connectivity";
 import { formatIstDateTime } from "@/lib/ist";
 
 interface StaffRow {
@@ -60,6 +63,20 @@ export function StaffWorkspace({
   const [newRoleKey, setNewRoleKey] = useState("");
   const [newRoleName, setNewRoleName] = useState("");
 
+  const userDraft = useFormDraft({
+    formName: "staff-user-create",
+    userId: currentUserId,
+    currentData: { invEmail, invName, invPhone, invRoleId },
+    hasContent: (d) =>
+      d.invEmail.trim().length > 0 || d.invName.trim().length > 0 || d.invPhone.trim().length > 0,
+    onRestore: (d) => {
+      setInvEmail(d.invEmail);
+      setInvName(d.invName);
+      setInvPhone(d.invPhone);
+      if (d.invRoleId) setInvRoleId(d.invRoleId);
+    },
+  });
+
   const load = useCallback(async () => {
     setError(null);
     const params = search.trim() ? `?search=${encodeURIComponent(search.trim())}` : "";
@@ -95,6 +112,11 @@ export function StaffWorkspace({
     e.preventDefault();
     setError(null);
     setNotice(null);
+    const offlineError = getOfflineWriteError();
+    if (offlineError) {
+      setError(offlineError);
+      return;
+    }
     const res = await fetch("/api/staff", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -113,6 +135,7 @@ export function StaffWorkspace({
     setInvEmail("");
     setInvName("");
     setInvPhone("");
+    await userDraft.clear();
     setNotice("User invited through Supabase Auth.");
     await load();
   }
@@ -192,6 +215,14 @@ export function StaffWorkspace({
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6">
+      {userDraft.pendingDraft ? (
+        <DraftNotice
+          savedAt={userDraft.pendingDraft.savedAt}
+          label="staff invite draft"
+          onRestore={userDraft.restore}
+          onDiscard={() => void userDraft.discard()}
+        />
+      ) : null}
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-primary">

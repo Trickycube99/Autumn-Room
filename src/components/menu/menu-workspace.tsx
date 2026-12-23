@@ -1,7 +1,10 @@
 "use client";
 
 import { type FormEvent, useState } from "react";
+import { DraftNotice } from "@/components/pwa/draft-notice";
+import { useFormDraft } from "@/components/pwa/use-form-draft";
 import { Button } from "@/components/ui/button";
+import { getOfflineWriteError } from "@/lib/connectivity";
 import { formatInr, parseRupeesToPaise } from "@/lib/money";
 import type { ModifierKind, SerializedMenuSnapshot } from "@/server/services/menu";
 
@@ -55,9 +58,14 @@ const inputCls =
 export interface MenuWorkspaceProps {
   initialData: SerializedMenuSnapshot;
   canManage: boolean;
+  userId?: string;
 }
 
-export function MenuWorkspace({ initialData, canManage }: MenuWorkspaceProps) {
+export function MenuWorkspace({
+  initialData,
+  canManage,
+  userId = "anonymous",
+}: MenuWorkspaceProps) {
   const [data, setData] = useState<SerializedMenuSnapshot>(initialData);
   const [search, setSearch] = useState("");
 
@@ -106,6 +114,41 @@ export function MenuWorkspace({ initialData, canManage }: MenuWorkspaceProps) {
   const [priceEditEffectiveFrom, setPriceEditEffectiveFrom] = useState("");
   const [priceEditReason, setPriceEditReason] = useState("");
   const [expandedModProdId, setExpandedModProdId] = useState<string | null>(null);
+
+  const productDraft = useFormDraft({
+    formName: "product-editor",
+    userId,
+    disabled: !canManage,
+    currentData: {
+      prodName,
+      prodSku,
+      prodCategoryId,
+      prodTaxCategoryId,
+      prodPrice,
+      prodDesc,
+      prodHsn,
+      prodStation,
+      prodImageUrl,
+      prodRequiresCompletion,
+    },
+    hasContent: (d) =>
+      d.prodName.trim().length > 0 ||
+      d.prodSku.trim().length > 0 ||
+      d.prodPrice.trim().length > 0 ||
+      d.prodDesc.trim().length > 0,
+    onRestore: (d) => {
+      setProdName(d.prodName);
+      setProdSku(d.prodSku);
+      setProdCategoryId(d.prodCategoryId);
+      setProdTaxCategoryId(d.prodTaxCategoryId);
+      setProdPrice(d.prodPrice);
+      setProdDesc(d.prodDesc);
+      setProdHsn(d.prodHsn);
+      setProdStation(d.prodStation);
+      setProdImageUrl(d.prodImageUrl);
+      setProdRequiresCompletion(d.prodRequiresCompletion);
+    },
+  });
 
   async function refreshMenu(nextSearch = search) {
     const query = new URLSearchParams();
@@ -179,6 +222,11 @@ export function MenuWorkspace({ initialData, canManage }: MenuWorkspaceProps) {
   async function handleSaveProduct(e: FormEvent) {
     e.preventDefault();
     setProdFeedback(null);
+    const offlineError = getOfflineWriteError();
+    if (offlineError) {
+      setProdFeedback({ kind: "error", message: offlineError });
+      return;
+    }
     let basePricePaise: bigint;
     try {
       basePricePaise = parseRupeesToPaise(prodPrice);
@@ -228,6 +276,7 @@ export function MenuWorkspace({ initialData, canManage }: MenuWorkspaceProps) {
       kind: "success",
       message: editingProductId ? "Product updated." : "Product created.",
     });
+    await productDraft.clear();
     resetProductForm();
     await refreshMenu();
   }
@@ -399,6 +448,14 @@ export function MenuWorkspace({ initialData, canManage }: MenuWorkspaceProps) {
 
   return (
     <div className="space-y-8">
+      {productDraft.pendingDraft ? (
+        <DraftNotice
+          savedAt={productDraft.pendingDraft.savedAt}
+          label="product editor draft"
+          onRestore={productDraft.restore}
+          onDiscard={() => void productDraft.discard()}
+        />
+      ) : null}
       {/* 1. Categories */}
       <section className="space-y-4 rounded-md border border-border bg-card p-5">
         <div>
