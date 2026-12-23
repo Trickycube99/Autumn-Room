@@ -1,9 +1,12 @@
+import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { ORDER_STATUSES } from "@/lib/order-state";
 import { toErrorResponse } from "@/server/auth/errors";
-import { requireUser } from "@/server/auth/session";
+import { consumeWriteRateLimit } from "@/server/auth/rate-limit";
+import { requireRecentReauth, requireUser } from "@/server/auth/session";
 import { getDb } from "@/server/db";
+import { orders } from "@/server/db/schema";
 import { getOrderDetail } from "@/server/services/order-queries";
 import { transitionOrder } from "@/server/services/orders";
 
@@ -44,6 +47,20 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     }
 
     const db = getDb();
+    await consumeWriteRateLimit(db, user.id);
+
+    // PRD 9.5 / WP-19: Cancellation after preparation requires recent password re-auth.
+    if (parsedBody.data.to === "CANCELLED") {
+      const [current] = await db
+        .select({ status: orders.status })
+        .from(orders)
+        .where(eq(orders.id, parsedParams.data.id))
+        .limit(1);
+      if (current?.status === "PREPARING") {
+        await requireRecentReauth(user);
+      }
+    }
+
     await transitionOrder(
       db,
       parsedParams.data.id,

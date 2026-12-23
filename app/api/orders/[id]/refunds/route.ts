@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { AuthError, toErrorResponse } from "@/server/auth/errors";
-import { requireUser } from "@/server/auth/session";
+import { consumeWriteRateLimit } from "@/server/auth/rate-limit";
+import { requireRecentReauth, requireUser } from "@/server/auth/session";
 import { createSupabaseEphemeralClient } from "@/server/auth/supabase";
 import { getDb } from "@/server/db";
 import { users } from "@/server/db/schema";
@@ -51,6 +52,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     }
 
     const db = getDb();
+    await consumeWriteRateLimit(db, user.id);
+    await requireRecentReauth(user);
     let approvedByUserId: string | null = null;
 
     // Verify approver credentials server-side when owner approval is supplied

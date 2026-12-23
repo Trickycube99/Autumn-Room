@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { toErrorResponse } from "@/server/auth/errors";
-import { requireUser } from "@/server/auth/session";
+import { consumeWriteRateLimit } from "@/server/auth/rate-limit";
+import { requireRecentReauth, requireUser } from "@/server/auth/session";
 import { getDb } from "@/server/db";
 import { updateStaffUser } from "@/server/services/staff";
 
@@ -36,7 +37,13 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         { status: 400 },
       );
     }
-    const updated = await updateStaffUser(getDb(), user, parsedParams.data.id, parsed.data);
+    const db = getDb();
+    await consumeWriteRateLimit(db, user.id);
+    // PRD 9.5 / WP-19: Changing a staff member's role requires recent password re-auth.
+    if (parsed.data.roleId !== undefined) {
+      await requireRecentReauth(user);
+    }
+    const updated = await updateStaffUser(db, user, parsedParams.data.id, parsed.data);
     return NextResponse.json({ user: updated });
   } catch (err) {
     return toErrorResponse(err);

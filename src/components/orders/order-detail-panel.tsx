@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Printer, X } from "lucide-react";
+import { ReauthDialog } from "@/components/auth/reauth-dialog";
 import { Button } from "@/components/ui/button";
 import { formatIstDateTime } from "@/lib/ist";
 import { formatBpsPercent, formatInr } from "@/lib/money";
@@ -28,6 +29,10 @@ export function OrderDetailPanel({
   const [reason, setReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [reauthPending, setReauthPending] = useState<{
+    action: AllowedOrderAction;
+    reasonText: string | null;
+  } | null>(null);
 
   async function executeTransition(action: AllowedOrderAction, reasonText: string | null) {
     setSubmitting(true);
@@ -44,8 +49,15 @@ export function OrderDetailPanel({
       });
       const payload = (await response.json().catch(() => null)) as {
         order?: OrderDetailDTO;
+        code?: string;
         message?: string;
       } | null;
+
+      if (response.status === 403 && payload?.code === "REAUTH_REQUIRED") {
+        setReauthPending({ action, reasonText });
+        setErrorMsg("Please re-enter your password to cancel an order after preparation.");
+        return;
+      }
 
       if (!response.ok || !payload?.order) {
         setErrorMsg(payload?.message ?? "Could not update order status.");
@@ -461,6 +473,18 @@ export function OrderDetailPanel({
           )}
         </section>
       ) : null}
+      <ReauthDialog
+        open={reauthPending !== null}
+        title="Confirm identity for post-prep cancellation"
+        onClose={() => setReauthPending(null)}
+        onVerified={() => {
+          const retry = reauthPending;
+          setReauthPending(null);
+          if (retry) {
+            void executeTransition(retry.action, retry.reasonText);
+          }
+        }}
+      />
     </div>
   );
 }

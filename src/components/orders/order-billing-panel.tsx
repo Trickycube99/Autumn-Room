@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ReauthDialog } from "@/components/auth/reauth-dialog";
 import { Button } from "@/components/ui/button";
 import { formatIstDateTime } from "@/lib/ist";
 import { formatInr, parseRupeesToPaise } from "@/lib/money";
@@ -60,6 +61,7 @@ export function OrderBillingPanel({
   const [invBusy, setInvBusy] = useState(false);
 
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  const [reauthOpen, setReauthOpen] = useState(false);
 
   const paymentsList = order.payments ?? [];
   const refundsList = order.refunds ?? [];
@@ -157,8 +159,14 @@ export function OrderBillingPanel({
       });
       const body = (await res.json().catch(() => ({}))) as {
         order?: OrderDetailDTO;
+        code?: string;
         message?: string;
       };
+      if (res.status === 403 && body.code === "REAUTH_REQUIRED") {
+        setReauthOpen(true);
+        setMsg({ kind: "err", text: "Please re-enter your password to issue a refund." });
+        return;
+      }
       if (!res.ok || !body.order) {
         setMsg({ kind: "err", text: body.message ?? "Could not issue refund." });
         return;
@@ -629,6 +637,15 @@ export function OrderBillingPanel({
           </ul>
         )}
       </div>
+      <ReauthDialog
+        open={reauthOpen}
+        title="Confirm identity to issue refund"
+        onClose={() => setReauthOpen(false)}
+        onVerified={() => {
+          setReauthOpen(false);
+          void handleIssueRefund();
+        }}
+      />
     </div>
   );
 }

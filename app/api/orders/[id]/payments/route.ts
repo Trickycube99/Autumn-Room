@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { toErrorResponse } from "@/server/auth/errors";
+import { consumeWriteRateLimit } from "@/server/auth/rate-limit";
 import { requireUser } from "@/server/auth/session";
 import { getDb } from "@/server/db";
 import { PAYMENT_METHODS, recordPayment } from "@/server/services/billing";
@@ -45,6 +46,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     }
 
     const db = getDb();
+    await consumeWriteRateLimit(db, user.id);
     const res = await recordPayment(
       db,
       user,

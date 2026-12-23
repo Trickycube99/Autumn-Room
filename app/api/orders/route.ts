@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { ORDER_CHANNELS, ORDER_STATUSES } from "@/lib/order-state";
 import { toErrorResponse } from "@/server/auth/errors";
+import { consumeWriteRateLimit } from "@/server/auth/rate-limit";
 import { requireUser } from "@/server/auth/session";
 import { getDb } from "@/server/db";
 import { extractIdempotencyKey } from "@/server/services/idempotency";
@@ -132,8 +133,10 @@ export async function POST(request: Request) {
       );
     }
 
+    const db = getDb();
+    await consumeWriteRateLimit(db, user.id);
     const result = await createOrder(
-      getDb(),
+      db,
       {
         channel: parsed.data.channel,
         externalReference: parsed.data.externalReference ?? null,

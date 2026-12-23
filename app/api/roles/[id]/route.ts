@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { toErrorResponse } from "@/server/auth/errors";
-import { requireUser } from "@/server/auth/session";
+import { consumeWriteRateLimit } from "@/server/auth/rate-limit";
+import { requireRecentReauth, requireUser } from "@/server/auth/session";
 import { getDb } from "@/server/db";
 import { deleteCustomRole, updateRole } from "@/server/services/staff";
 
@@ -34,7 +35,13 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         { status: 400 },
       );
     }
-    const role = await updateRole(getDb(), user, parsedParams.data.id, parsed.data);
+    const db = getDb();
+    await consumeWriteRateLimit(db, user.id);
+    // PRD 9.5 / WP-19: Changing a role's permission set requires recent password re-auth.
+    if (parsed.data.permissionKeys !== undefined) {
+      await requireRecentReauth(user);
+    }
+    const role = await updateRole(db, user, parsedParams.data.id, parsed.data);
     return NextResponse.json({ role });
   } catch (err) {
     return toErrorResponse(err);

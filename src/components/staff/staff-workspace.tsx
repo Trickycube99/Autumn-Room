@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { ReauthDialog } from "@/components/auth/reauth-dialog";
 import { DraftNotice } from "@/components/pwa/draft-notice";
 import { useFormDraft } from "@/components/pwa/use-form-draft";
 import { Button } from "@/components/ui/button";
@@ -52,6 +53,7 @@ export function StaffWorkspace({
   const [search, setSearch] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [reauthRetry, setReauthRetry] = useState<{ role: RoleRow; permKey: string } | null>(null);
 
   // Invite form
   const [invEmail, setInvEmail] = useState("");
@@ -189,7 +191,12 @@ export function StaffWorkspace({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ permissionKeys: next }),
     });
-    const json = (await res.json()) as { message?: string };
+    const json = (await res.json()) as { code?: string; message?: string };
+    if (res.status === 403 && json.code === "REAUTH_REQUIRED") {
+      setReauthRetry({ role, permKey });
+      setError("Please re-enter your password to change role permissions.");
+      return;
+    }
     if (!res.ok) {
       setError(json.message ?? "Could not update permissions.");
       return;
@@ -461,6 +468,18 @@ export function StaffWorkspace({
           </div>
         </div>
       )}
+      <ReauthDialog
+        open={reauthRetry !== null}
+        title="Confirm identity to change role permissions"
+        onClose={() => setReauthRetry(null)}
+        onVerified={() => {
+          const retry = reauthRetry;
+          setReauthRetry(null);
+          if (retry) {
+            void handleToggleRolePerm(retry.role, retry.permKey);
+          }
+        }}
+      />
     </main>
   );
 }
