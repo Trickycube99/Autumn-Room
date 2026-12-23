@@ -127,6 +127,20 @@
       "when": 1798033415352,
       "tag": "0017_stock_movements_trigger_and_views",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798033951798,
+      "tag": "0018_purchasing_core",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798033952651,
+      "tag": "0019_purchasing_sequence_and_triggers",
+      "breakpoints": true
     }
   ]
 }

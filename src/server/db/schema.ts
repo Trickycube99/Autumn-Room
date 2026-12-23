@@ -852,8 +852,8 @@ export const ingredients = pgTable(
     reorderLevelBase: numeric("reorder_level_base", { precision: 14, scale: 3 })
       .notNull()
       .default("0"),
-    /** Nullable until WP-13 creates `suppliers` (DEC-29). */
-    preferredSupplierId: uuid("preferred_supplier_id"),
+    /** FK to `suppliers.id` attached in WP-13 (DEC-29 resolved). */
+    preferredSupplierId: uuid("preferred_supplier_id").references(() => suppliers.id),
     /** Fallback unit cost in integer paise per 1 base unit until WP-13 goods receipts (DEC-29). */
     defaultUnitCostPaise: bigint("default_unit_cost_paise", { mode: "bigint" }),
     isPerishable: boolean("is_perishable").notNull().default(false),
@@ -947,8 +947,8 @@ export const ingredientBatches = pgTable(
     remainingQtyBase: numeric("remaining_qty_base", { precision: 14, scale: 3 }).notNull(),
     unitCostPaise: bigint("unit_cost_paise", { mode: "bigint" }),
     expiryDate: date("expiry_date", { mode: "string" }),
-    /** Nullable until WP-13 creates `goods_receipt_items`. */
-    goodsReceiptItemId: uuid("goods_receipt_item_id"),
+    /** FK to `goods_receipt_items.id` attached in WP-13. */
+    goodsReceiptItemId: uuid("goods_receipt_item_id").references(() => goodsReceiptItems.id),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
@@ -1007,7 +1007,141 @@ export const ingredientStock = pgTable("ingredient_stock", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+// ---------------------------------------------------------------------------
+// Section 9 (WP-13): Suppliers, purchase orders, goods receipts
+// ---------------------------------------------------------------------------
+
+export const suppliers = pgTable("suppliers", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  businessId: uuid("business_id")
+    .notNull()
+    .references(() => businesses.id),
+  name: text("name").notNull(),
+  contactName: text("contact_name"),
+  phone: text("phone"),
+  email: text("email"),
+  gstin: text("gstin"),
+  address: text("address"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const purchaseOrders = pgTable(
+  "purchase_orders",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id),
+    supplierId: uuid("supplier_id")
+      .notNull()
+      .references(() => suppliers.id),
+    poNumber: text("po_number").notNull(),
+    status: text("status").notNull().default("DRAFT"),
+    orderedAt: timestamp("ordered_at", { withTimezone: true }),
+    expectedAt: date("expected_at", { mode: "string" }),
+    notes: text("notes"),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique("purchase_orders_business_po_number_unique").on(table.businessId, table.poNumber),
+    check(
+      "purchase_orders_status_check",
+      sql`${table.status} IN ('DRAFT','SENT','PARTIALLY_RECEIVED','RECEIVED','CANCELLED')`,
+    ),
+    index("purchase_orders_business_status_idx").on(table.businessId, table.status),
+  ],
+);
+
+export const purchaseOrderItems = pgTable(
+  "purchase_order_items",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    purchaseOrderId: uuid("purchase_order_id")
+      .notNull()
+      .references(() => purchaseOrders.id),
+    ingredientId: uuid("ingredient_id")
+      .notNull()
+      .references(() => ingredients.id),
+    quantity: numeric("quantity", { precision: 14, scale: 3 }).notNull(),
+    unit: text("unit").notNull(),
+    unitCostPaise: bigint("unit_cost_paise", { mode: "bigint" }).notNull(),
+  },
+  (table) => [
+    check("purchase_order_items_quantity_check", sql`${table.quantity} > 0`),
+    check("purchase_order_items_unit_cost_check", sql`${table.unitCostPaise} >= 0`),
+    index("purchase_order_items_po_idx").on(table.purchaseOrderId),
+  ],
+);
+
+export const goodsReceipts = pgTable(
+  "goods_receipts",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id),
+    purchaseOrderId: uuid("purchase_order_id").references(() => purchaseOrders.id),
+    supplierId: uuid("supplier_id")
+      .notNull()
+      .references(() => suppliers.id),
+    supplierInvoiceRef: text("supplier_invoice_ref"),
+    idempotencyKey: text("idempotency_key"),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+    receivedBy: uuid("received_by")
+      .notNull()
+      .references(() => users.id),
+    notes: text("notes"),
+  },
+  (table) => [
+    unique("goods_receipts_business_idempotency_unique").on(table.businessId, table.idempotencyKey),
+    index("goods_receipts_supplier_idx").on(table.businessId, table.supplierId, table.receivedAt),
+    index("goods_receipts_po_idx").on(table.purchaseOrderId),
+  ],
+);
+
+export const goodsReceiptItems = pgTable(
+  "goods_receipt_items",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    goodsReceiptId: uuid("goods_receipt_id")
+      .notNull()
+      .references(() => goodsReceipts.id),
+    ingredientId: uuid("ingredient_id")
+      .notNull()
+      .references(() => ingredients.id),
+    quantity: numeric("quantity", { precision: 14, scale: 3 }).notNull(),
+    unit: text("unit").notNull(),
+    quantityBase: numeric("quantity_base", { precision: 14, scale: 3 }).notNull(),
+    /** Cost per 1 entered unit in integer paise (DEC-32). */
+    unitCostPaise: bigint("unit_cost_paise", { mode: "bigint" }).notNull(),
+    /** Derived cost per 1 base unit in integer paise (DEC-32). */
+    unitCostBasePaise: bigint("unit_cost_base_paise", { mode: "bigint" }).notNull(),
+    /** Derived total cost for the receipt line in integer paise (DEC-32). */
+    lineTotalPaise: bigint("line_total_paise", { mode: "bigint" }).notNull(),
+    batchCode: text("batch_code"),
+    expiryDate: date("expiry_date", { mode: "string" }),
+  },
+  (table) => [
+    check("goods_receipt_items_quantity_check", sql`${table.quantity} > 0`),
+    check("goods_receipt_items_quantity_base_check", sql`${table.quantityBase} > 0`),
+    check("goods_receipt_items_unit_cost_check", sql`${table.unitCostPaise} >= 0`),
+    check("goods_receipt_items_unit_cost_base_check", sql`${table.unitCostBasePaise} >= 0`),
+    check("goods_receipt_items_line_total_check", sql`${table.lineTotalPaise} >= 0`),
+    index("goods_receipt_items_receipt_idx").on(table.goodsReceiptId),
+    index("goods_receipt_items_ingredient_idx").on(table.ingredientId),
+  ],
+);
+
 export type Business = typeof businesses.$inferSelect;
+export type Supplier = typeof suppliers.$inferSelect;
+export type PurchaseOrder = typeof purchaseOrders.$inferSelect;
+export type PurchaseOrderItem = typeof purchaseOrderItems.$inferSelect;
+export type GoodsReceipt = typeof goodsReceipts.$inferSelect;
+export type GoodsReceiptItem = typeof goodsReceiptItems.$inferSelect;
 export type Ingredient = typeof ingredients.$inferSelect;
 export type UnitConversion = typeof unitConversions.$inferSelect;
 export type Recipe = typeof recipes.$inferSelect;
