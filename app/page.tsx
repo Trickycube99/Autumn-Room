@@ -46,6 +46,9 @@ export default async function HomePage() {
             <a href="/sign-in">Sign in</a>
           </Button>
           <Button asChild variant="outline">
+            <Link href="/install">Install app</Link>
+          </Button>
+          <Button asChild variant="outline">
             <a href="/health">Inspect /health</a>
           </Button>
         </div>
@@ -156,6 +159,9 @@ export default async function HomePage() {
               <Link href="/settings">Settings & Tax</Link>
             </Button>
           ) : null}
+          <Button asChild variant="outline">
+            <Link href="/install">Install app</Link>
+          </Button>
           <Button asChild variant="outline">
             <a href="/health">Inspect /health</a>
           </Button>
