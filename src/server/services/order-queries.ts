@@ -145,6 +145,7 @@ export interface OrderDetailDTO {
   canViewFinancial: boolean;
   canViewContact: boolean;
   canViewAudit: boolean;
+  canPrintKitchen: boolean;
   // Present ONLY when actor holds `order.view_financial`.
   paymentState?: PaymentState;
   subtotalPaise?: string;
@@ -570,6 +571,7 @@ export async function getOrderDetail(
     canViewFinancial,
     canViewContact,
     canViewAudit,
+    canPrintKitchen: actor.permissions.has("kds.operate"),
     items,
     timeline: timelineRows.map((ev) => ({
       id: ev.id.toString(),

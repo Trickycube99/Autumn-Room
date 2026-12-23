@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
-import { X } from "lucide-react";
+import { Printer, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatIstDateTime } from "@/lib/ist";
 import { formatBpsPercent, formatInr } from "@/lib/money";
@@ -127,6 +128,26 @@ export function OrderDetailPanel({
           </Button>
         ) : null}
       </header>
+
+      {/* Print actions (WP-11) */}
+      <div className="flex flex-wrap gap-2">
+        {order.canViewFinancial ? (
+          <Button asChild size="sm" variant="outline">
+            <Link href={`/print/receipt/${order.id}`} data-testid="detail-print-receipt">
+              <Printer className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+              Print receipt
+            </Link>
+          </Button>
+        ) : null}
+        {order.canPrintKitchen ? (
+          <Button asChild size="sm" variant="outline">
+            <Link href={`/print/kitchen/${order.id}`} data-testid="detail-print-kitchen">
+              <Printer className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+              Print kitchen ticket
+            </Link>
+          </Button>
+        ) : null}
+      </div>
 
       {/* Actions */}
       {order.allowedActions.length > 0 ? (

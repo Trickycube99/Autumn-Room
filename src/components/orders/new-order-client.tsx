@@ -631,20 +631,20 @@ export function NewOrderClient({ catalog, initialSource }: NewOrderClientProps) 
           </p>
         </div>
         <div className="flex flex-wrap justify-center gap-3">
-          <Button
-            type="button"
-            variant="outline"
-            disabled
-            title="Receipt printing is added in WP-11"
-          >
-            Print receipt
+          <Button asChild variant="outline">
+            <Link
+              href={`/print/receipt/${confirmedOrder.id}`}
+              data-testid="confirmation-print-receipt"
+            >
+              Print receipt
+            </Link>
           </Button>
           <Button type="button" onClick={handleStartNewOrder}>
             New order
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
-          Receipt printing is added in WP-11.{" "}
+          Browser print dialog opens on the receipt page (D8).{" "}
           <Link href="/" className="underline">
             Return home
           </Link>
