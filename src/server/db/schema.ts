@@ -422,8 +422,8 @@ export const modifiers = pgTable(
     priceDeltaPaise: bigint("price_delta_paise", { mode: "bigint" })
       .notNull()
       .default(sql`0`),
-    /** Nullable until WP-12 creates `ingredients` and attaches the FK (DEC-07). */
-    ingredientId: uuid("ingredient_id"),
+    /** FK to `ingredients.id` attached in WP-12 (DEC-07). */
+    ingredientId: uuid("ingredient_id").references(() => ingredients.id),
     qtyDelta: numeric("qty_delta", { precision: 12, scale: 3 }),
     effectiveFrom: date("effective_from", { mode: "string" })
       .notNull()
@@ -648,8 +648,8 @@ export const orderItems = pgTable(
     itemStatus: text("item_status").notNull().default("PENDING"),
     preparedAt: timestamp("prepared_at", { withTimezone: true }),
     notes: text("notes"),
-    /** Nullable until WP-12 creates `recipes` and adds the FK (DEC-13). */
-    recipeId: uuid("recipe_id"),
+    /** FK to `recipes.id` attached in WP-12 (DEC-13). */
+    recipeId: uuid("recipe_id").references(() => recipes.id),
     costSnapshotPaise: bigint("cost_snapshot_paise", { mode: "bigint" }),
   },
   (table) => [
@@ -821,7 +821,200 @@ export const refunds = pgTable(
   ],
 );
 
+// ---------------------------------------------------------------------------
+// Section 3 & 8 (WP-12): Ingredients, unit conversions, recipes, stock ledger
+// ---------------------------------------------------------------------------
+
+export const movementTypeEnum = pgEnum("movement_type", [
+  "OPENING",
+  "RECEIPT",
+  "RECIPE_CONSUMPTION",
+  "RECIPE_RESTORE",
+  "WASTAGE",
+  "SPOILAGE",
+  "EXPIRY_WRITE_OFF",
+  "RETURN",
+  "ADJUSTMENT",
+  "MODIFIER_CONSUMPTION",
+  "MODIFIER_RESTORE",
+]);
+
+export const ingredients = pgTable(
+  "ingredients",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id),
+    sku: text("sku").notNull(),
+    name: text("name").notNull(),
+    baseUnit: text("base_unit").notNull(),
+    reorderLevelBase: numeric("reorder_level_base", { precision: 14, scale: 3 })
+      .notNull()
+      .default("0"),
+    /** Nullable until WP-13 creates `suppliers` (DEC-29). */
+    preferredSupplierId: uuid("preferred_supplier_id"),
+    /** Fallback unit cost in integer paise per 1 base unit until WP-13 goods receipts (DEC-29). */
+    defaultUnitCostPaise: bigint("default_unit_cost_paise", { mode: "bigint" }),
+    isPerishable: boolean("is_perishable").notNull().default(false),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique("ingredients_business_sku_unique").on(table.businessId, table.sku),
+    check("ingredients_base_unit_check", sql`${table.baseUnit} IN ('g','ml','pcs')`),
+    check("ingredients_reorder_level_check", sql`${table.reorderLevelBase} >= 0`),
+    check(
+      "ingredients_default_unit_cost_check",
+      sql`${table.defaultUnitCostPaise} IS NULL OR ${table.defaultUnitCostPaise} >= 0`,
+    ),
+  ],
+);
+
+export const unitConversions = pgTable(
+  "unit_conversions",
+  {
+    unitFrom: text("unit_from").notNull(),
+    unitTo: text("unit_to").notNull(),
+    factor: numeric("factor", { precision: 14, scale: 6 }).notNull(),
+  },
+  (table) => [
+    primaryKey({
+      name: "unit_conversions_pkey",
+      columns: [table.unitFrom, table.unitTo],
+    }),
+    check("unit_conversions_factor_check", sql`${table.factor} > 0`),
+  ],
+);
+
+export const recipes = pgTable(
+  "recipes",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id),
+    version: integer("version").notNull(),
+    effectiveFrom: timestamp("effective_from", { withTimezone: true }).notNull(),
+    effectiveTo: timestamp("effective_to", { withTimezone: true }),
+    yieldQuantity: numeric("yield_quantity", { precision: 12, scale: 3 }).notNull().default("1"),
+    createdBy: uuid("created_by").references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique("recipes_product_version_unique").on(table.productId, table.version),
+    uniqueIndex("recipes_active_per_product_unique")
+      .on(table.productId)
+      .where(sql`${table.effectiveTo} IS NULL`),
+    check("recipes_yield_quantity_check", sql`${table.yieldQuantity} > 0`),
+    check(
+      "recipes_effective_range_check",
+      sql`${table.effectiveTo} IS NULL OR ${table.effectiveTo} >= ${table.effectiveFrom}`,
+    ),
+  ],
+);
+
+export const recipeItems = pgTable(
+  "recipe_items",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    recipeId: uuid("recipe_id")
+      .notNull()
+      .references(() => recipes.id, { onDelete: "cascade" }),
+    ingredientId: uuid("ingredient_id")
+      .notNull()
+      .references(() => ingredients.id),
+    quantity: numeric("quantity", { precision: 12, scale: 3 }).notNull(),
+    unit: text("unit").notNull(),
+    wasteFactorPct: numeric("waste_factor_pct", { precision: 5, scale: 2 }).notNull().default("0"),
+  },
+  (table) => [
+    check("recipe_items_quantity_check", sql`${table.quantity} > 0`),
+    check("recipe_items_waste_factor_pct_check", sql`${table.wasteFactorPct} >= 0`),
+    index("recipe_items_recipe_idx").on(table.recipeId),
+  ],
+);
+
+export const ingredientBatches = pgTable(
+  "ingredient_batches",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ingredientId: uuid("ingredient_id")
+      .notNull()
+      .references(() => ingredients.id),
+    batchCode: text("batch_code"),
+    receivedQtyBase: numeric("received_qty_base", { precision: 14, scale: 3 }).notNull(),
+    remainingQtyBase: numeric("remaining_qty_base", { precision: 14, scale: 3 }).notNull(),
+    unitCostPaise: bigint("unit_cost_paise", { mode: "bigint" }),
+    expiryDate: date("expiry_date", { mode: "string" }),
+    /** Nullable until WP-13 creates `goods_receipt_items`. */
+    goodsReceiptItemId: uuid("goods_receipt_item_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check("ingredient_batches_received_qty_check", sql`${table.receivedQtyBase} > 0`),
+    check("ingredient_batches_remaining_qty_check", sql`${table.remainingQtyBase} >= 0`),
+    check(
+      "ingredient_batches_unit_cost_check",
+      sql`${table.unitCostPaise} IS NULL OR ${table.unitCostPaise} >= 0`,
+    ),
+    index("ingredient_batches_fifo_idx").on(table.ingredientId, table.expiryDate, table.createdAt),
+  ],
+);
+
+export const stockMovements = pgTable(
+  "stock_movements",
+  {
+    id: bigint("id", { mode: "bigint" }).generatedAlwaysAsIdentity().primaryKey(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id),
+    ingredientId: uuid("ingredient_id")
+      .notNull()
+      .references(() => ingredients.id),
+    batchId: uuid("batch_id").references(() => ingredientBatches.id),
+    movementType: movementTypeEnum("movement_type").notNull(),
+    quantityDeltaBase: numeric("quantity_delta_base", { precision: 14, scale: 3 }).notNull(),
+    unitCostPaise: bigint("unit_cost_paise", { mode: "bigint" }),
+    referenceType: text("reference_type"),
+    referenceId: text("reference_id"),
+    reason: text("reason"),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    overrideBy: uuid("override_by").references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check("stock_movements_nonzero_delta_check", sql`${table.quantityDeltaBase} <> 0`),
+    check(
+      "stock_movements_unit_cost_check",
+      sql`${table.unitCostPaise} IS NULL OR ${table.unitCostPaise} >= 0`,
+    ),
+    index("stock_movements_ingredient_idx").on(table.ingredientId, table.createdAt),
+    index("stock_movements_ref_idx").on(table.referenceType, table.referenceId),
+    uniqueIndex("stock_movements_consumption_once")
+      .on(table.referenceType, table.referenceId, table.ingredientId, table.movementType)
+      .where(sql`${table.movementType} = 'RECIPE_CONSUMPTION'`),
+  ],
+);
+
+export const ingredientStock = pgTable("ingredient_stock", {
+  ingredientId: uuid("ingredient_id")
+    .primaryKey()
+    .references(() => ingredients.id),
+  onHandBase: numeric("on_hand_base", { precision: 14, scale: 3 }).notNull().default("0"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export type Business = typeof businesses.$inferSelect;
+export type Ingredient = typeof ingredients.$inferSelect;
+export type UnitConversion = typeof unitConversions.$inferSelect;
+export type Recipe = typeof recipes.$inferSelect;
+export type RecipeItem = typeof recipeItems.$inferSelect;
+export type IngredientBatch = typeof ingredientBatches.$inferSelect;
+export type StockMovement = typeof stockMovements.$inferSelect;
+export type IngredientStock = typeof ingredientStock.$inferSelect;
 export type Invoice = typeof invoices.$inferSelect;
 export type Payment = typeof payments.$inferSelect;
 export type Refund = typeof refunds.$inferSelect;

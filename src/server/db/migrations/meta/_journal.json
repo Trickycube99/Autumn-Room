@@ -113,6 +113,20 @@
       "when": 1797960831372,
       "tag": "0015_payments_refunds_append_only_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798033414497,
+      "tag": "0016_inventory_core",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798033415352,
+      "tag": "0017_stock_movements_trigger_and_views",
+      "breakpoints": true
     }
   ]
 }

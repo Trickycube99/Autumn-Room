@@ -2,6 +2,7 @@ import { config } from "dotenv";
 import path from "path";
 import { closeDatabase, getDb } from "@/server/db";
 import { seedIdentity } from "@/server/db/seed-identity";
+import { seedUnitConversions } from "@/server/db/seed-inventory";
 
 config({ path: path.resolve(process.cwd(), ".env.local") });
 config();
@@ -17,6 +18,7 @@ async function main() {
   const db = getDb();
   try {
     const result = await seedIdentity(db);
+    const unitConversionCount = await seedUnitConversions(db);
     console.log(
       JSON.stringify({
         level: "info",
@@ -25,6 +27,7 @@ async function main() {
         permissionCount: result.permissionCount,
         roleCount: Object.keys(result.roleIds).length,
         rolePermissionCount: result.rolePermissionCount,
+        unitConversionCount,
       }),
     );
   } finally {
