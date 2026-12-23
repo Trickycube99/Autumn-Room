@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AccountPanel } from "@/components/auth/account-panel";
+import { ShiftToggle } from "@/components/staff/shift-toggle";
 import { Button } from "@/components/ui/button";
 import { getAppVersion } from "@/lib/env";
 import { canViewSettings } from "@/server/auth/policies";
@@ -35,7 +36,10 @@ export default async function HomePage() {
       </section>
 
       {user ? (
-        <AccountPanel fullName={user.fullName} email={user.email} roleName={user.roleName} />
+        <div className="space-y-3">
+          <AccountPanel fullName={user.fullName} email={user.email} roleName={user.roleName} />
+          <ShiftToggle initialOnShift={user.onShift} />
+        </div>
       ) : (
         <div className="flex flex-wrap gap-3">
           <Button asChild>
@@ -135,6 +139,16 @@ export default async function HomePage() {
           {user.permissions.has("report.view_financial") ? (
             <Button asChild variant="secondary">
               <Link href="/reports/cash">Daily close</Link>
+            </Button>
+          ) : null}
+          {user.permissions.has("staff.manage") || user.roleKey === "manager" ? (
+            <Button asChild variant="secondary">
+              <Link href="/staff">Staff &amp; roles</Link>
+            </Button>
+          ) : null}
+          {user.permissions.has("audit.view") ? (
+            <Button asChild variant="secondary">
+              <Link href="/audit">Audit log</Link>
             </Button>
           ) : null}
           {canViewSettings(user) ? (
