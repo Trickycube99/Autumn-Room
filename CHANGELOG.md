@@ -1,27 +1,91 @@
 # Changelog — Autumn Room POS
 
-All notable milestones are recorded per work package leading up to the local pilot candidate tag `v0.1.0-pilot-candidate`.
+All notable milestones are recorded per work package leading up to the local pilot candidate tag `v0.1.0-pilot-candidate`, plus subsequent local security maintenance.
+
+## Unreleased (local security maintenance) — 2026-12-24
+
+- Added `"pnpm": { "overrides": { "postcss": ">=8.5.18" } }` (resolving `postcss@8.5.35` across all paths and eliminating both high and both moderate PostCSS advisories; 2 moderate findings remain) and saved the baseline audit report (`docs/audit/2026-12-24-baseline.txt`, `DEC-50`).
 
 ## v0.1.0-pilot-candidate (WP-20) — 2026-12-24
 
-- **WP-00 (Repository, tooling, CI):** Initialized Next.js 15 App Router, TypeScript strict mode, Tailwind v4, Drizzle ORM, local Supabase stack, disabled Sentry wiring, ESLint/Prettier, Vitest, Playwright (1366×768 desktop & 390×844 Android), GitHub Actions workflow, and `/health` endpoint.
-- **WP-01 (Auth, RBAC, audit, idempotency):** Added `businesses`, `users`, `roles`, `permissions`, `role_permissions`, append-only `audit_logs`, and `idempotency_keys`; idempotent PRD 4.2/4.3 seeding; Supabase Auth sign-in/out; `requirePermission()`; transactional `writeAudit()`; idempotency helper; 12h desktop timeout; re-auth dialog; rate limiting; sign-in and not-authorized pages.
-- **WP-02 (Settings, operating hours, tax):** Added `business_settings`, `operating_hours`, `order_targets`, `tax_categories`, `tax_rates` (with `btree_gist` overlap exclusion constraint), `invoice_sequences`, integer paise & round-half-up `calculateTax()`, DEC-03 Manager scope, DEC-05 trusted Android 30-day session flag, and audited Settings/Tax UI.
-- **WP-03 (Menu catalog):** Added `products`, `product_variants`, `modifier_groups`, effective-dated versioned `modifiers`, `product_modifier_groups`; duplicate SKU guard; availability check service; deactivate-only catalog UI (no delete paths).
-- **WP-04 (Customers & delivery areas):** Added `customers`, `customer_addresses`, `delivery_areas`; E.164 phone normalizer (`+91`); server-side contact masking without `customer.view_contact`; phone/address logger redaction; retention dry-run query; customer profile and delivery-area UI.
-- **WP-05 (Order domain core):** Added `orders`, `order_items`, `order_item_modifiers`, append-only `order_status_events`, `order_number_seq` (`AR-1001+`), and `aggregator_orders`; DB status transition guard trigger; `createOrder`, `transitionOrder`, `editOrder`, `onOrderAccepted` hook; replaced WP-04 history stub (`DEC-12`).
-- **WP-06 (Manual order entry):** Added shared pricing preview/server engine, `/orders/new` responsive two-column UI for Phone/WhatsApp/Walk-in/Other, IndexedDB 3-second draft preservation (24h expiry), idempotency key per session, quick actions, and confirmation screen.
-- **WP-07 (Unified order queue & detail):** Added `v_order_list` view and Realtime publication; status tabs with exact counts, IST date & channel filters, phone-normalized search, overdue text highlights, desktop drawer & mobile detail page, role-based financial/contact redaction, and 10-second polling fallback.
-- **WP-08 (Aggregator manual-entry flow):** Granted `order.view_financial` to Cashier (`DEC-22`); extended `/orders/new` for Zomato/Swiggy with basis-point commission math; DB-enforced unique `(channel, external_reference)` lookup link; `AGGREGATOR_API_ENABLED` flag (default `false`); `scripts/check-no-aggregator-calls.mjs`.
-- **WP-09 (KDS & dispatch):** Added `v_kds_tickets` view, full-screen landscape `/kds` board (NEW w/ Accepted badge, PREPARING, READY), 48 px+ action buttons, overdue text labels, item-level completion guard, optional sound toggle (off by default), connection state with 5-second polling fallback, and mobile-first `/dispatch` screen.
-- **WP-10 (Billing, payments, refunds, discounts):** Added `payments`, `refunds` (append-only triggers), and `invoices` with gap-free FY numbering (`DEC-15`/`DEC-18`); split payments, idempotent writes, refund limits & owner approval, discount caps & overrides, and ledger-derived order payment state.
-- **WP-11 (Receipts & printing):** Added `/print/receipt/[orderId]` (58 mm & 80 mm CSS), `/print/kitchen/[orderId]` (no prices or contacts), `/print/test`, print buttons on order detail and confirmation screen, and `docs/printer-validation.md`.
-- **WP-12 (Inventory core):** Added `ingredients`, `unit_conversions`, versioned `recipes`, `recipe_items`, `ingredient_batches`, append-only `stock_movements`, `ingredient_stock`, and `v_stock_status` (D13); resolved `DEC-07` & `DEC-13` FKs; deduction on `ACCEPTED` inside `onOrderAccepted` (D1), restore pre-`PREPARING` cancel (D2), negative stock override (D3); `/inventory` and `/recipes` UI.
-- **WP-13 (Purchasing):** Added `suppliers`, `purchase_orders`, `purchase_order_items`, `goods_receipts`, append-only `goods_receipt_items`, PO sequence, `DEC-29` supplier FK, low-stock PO pre-fill, perishable expiry enforcement, transactional receipt posting, and `/purchasing` UI.
-- **WP-14 (Dashboard, reports, exports):** Added `v_daily_sales_ist` (strict `Asia/Kolkata` boundary), `/dashboard` clickable KPI cards + hourly volume chart + needs-attention list, `/reports` (sales, channel mix, item performance, cancellations, refunds, stock usage, wastage, low stock), audited CSV exports, and printable `/print/report`.
-- **WP-15 (Cash drawer & daily close):** Added `cash_sessions` (partial unique open session per till), append-only `cash_movements`, `expenses`, `v_cash_session_summary`; linked CASH payments/refunds to open session; paid-out limit guard; variance-reason enforcement on close; `/cash`, `/reports/cash`, and `/print/cash-close`.
-- **WP-16 (Staff administration & shift status):** Added `/staff` (invite, edit, DEC-03 role boundaries, deactivate with immediate live session rejection, custom role editor), self-service `on_shift` toggle, and read-only `/audit` log viewer.
-- **WP-17 (Settings hub & printers):** Added `till_printer_settings` (replacing temporary print width param/localStorage, `DEC-27`), `business_settings.aggregator_api_enabled` override, `/settings/printers`, `/settings/statuses`, `/settings/integrations`, and owner-only `/settings/flags`.
-- **WP-18 (PWA, drafts, reconnect):** Added web app manifest, icons, Serwist service worker with strict API/business-data cache exclusions (`src/lib/sw-cache-config.ts`), `/offline`, `/install`, shared IndexedDB draft store with explicit Restore/Discard across 5 forms, global `ConnectionProvider`, and offline write-blocking.
-- **WP-19 (Security hardening, privacy, backups):** Added security headers (CSP, HSTS, X-Frame-Options DENY, Referrer-Policy, Permissions-Policy), RLS on 10 tables (20 policies), shared Postgres `rate_limits` table (`DEC-04`), enhanced logger redaction, CI high-severity audit, D7 retention anonymization & 24h idempotency purge (`pg_cron` + standalone SQL), `<ReauthDialog />` on sensitive actions, `docs/runbook-restore.md`, and local restore drill (`DEC-46`, 363 ms RTO).
-- **WP-20 (Seed data, E2E acceptance suite, pilot tooling):** Added deterministic `seed/demo-orders.json` and idempotent loader (`seed/load-demo.ts`), 10-scenario PRD acceptance E2E suite (`tests/e2e/prd-acceptance.spec.ts`), `DEC-47`, Node.js load test (`scripts/load-test.mjs`), parallel-run reconciliation script (`scripts/reconcile-parallel-run.ts`), pilot checklist (`docs/pilot-checklist.md`), 5 role-scoped training guides (`docs/training/*.md`), permission-match automated test, and this changelog.
+- Added deterministic `seed/demo-orders.json` and idempotent loader, 10-scenario PRD acceptance E2E suite (`DEC-47`), Node.js local load test (`DEC-48`), parallel-run CSV reconciliation script, pilot checklist, 5 role-scoped training guides with permission tests, and `purchasing.spec.ts` stability fixes (`DEC-49`).
+
+## WP-19 — 2026-12-24
+
+- Added security headers, RLS on 10 tables (20 policies), shared Postgres `rate_limits` (`DEC-04`/`DEC-06`/`DEC-21`), D7 retention anonymization & 24h idempotency purge (`pg_cron` + standalone SQL, `DEC-44`/`DEC-45`), logger redaction, CI high-severity audit, re-auth prompts, restore runbook, and local restore drill (`DEC-46`, 363 ms RTO).
+
+## WP-18 — 2026-12-23 to 2026-12-24
+
+- Added web app manifest, icons, Serwist service worker with strict API/business-data cache exclusions (`reloadOnOnline: false`), `/offline`, `/install`, shared IndexedDB drafts with explicit Restore/Discard, global `ConnectionProvider`, and offline write-blocking (`DEC-43`).
+
+## WP-17 — 2026-12-23
+
+- Added `till_printer_settings` (replacing temporary print width query/localStorage, `DEC-27`/`DEC-41`), DB override for `AGGREGATOR_API_ENABLED` (`DEC-42`), and `/settings/printers`, `/settings/statuses`, `/settings/integrations`, and `/settings/feature-flags` UI.
+
+## WP-16 — 2026-12-23
+
+- Added staff/roles/shift-status/audit services, APIs, and `/staff` + `/audit` UI with DEC-03 role boundaries, live session rejection on deactivation, Owner-only system role permission editing (`DEC-40`), and self-service shift toggle.
+
+## WP-15 — 2026-12-23
+
+- Added `cash_sessions`, append-only `cash_movements`, `expenses`, `v_cash_session_summary`, automatic CASH session linking (`DEC-26` resolved), paid-out limit guard (`DEC-37`), variance-reason close enforcement (`DEC-38`/`DEC-39`), and `/cash`, `/reports/cash`, `/print/cash-close` UI.
+
+## WP-14 — 2026-12-23
+
+- Added `v_daily_sales_ist` (strict `Asia/Kolkata` boundary, `DEC-36`), performance indexes, reporting service, audited CSV exports, inline SVG hourly chart (`DEC-35`), printable `/print/report` (`DEC-34`), and `/dashboard` + `/reports` UI.
+
+## WP-13 — 2026-12-23
+
+- Added `suppliers`, `purchase_orders`, `purchase_order_items`, `goods_receipts`, append-only `goods_receipt_items` (`DEC-33`), PO sequence, `DEC-29` supplier FK, cost columns (`DEC-32`), low-stock PO pre-fill, perishable expiry checks, and `/purchasing` UI.
+
+## WP-12 — 2026-12-23
+
+- Added `ingredients`, `unit_conversions`, versioned `recipes`/`recipe_items`, `ingredient_batches`, append-only `stock_movements`, `ingredient_stock`, `v_stock_status`, `DEC-07`/`DEC-13` FKs, `onOrderAccepted` deduction (`DEC-30`), D2 cancel restore, negative-stock override (`DEC-31`), and `/inventory` + `/recipes` UI.
+
+## WP-11 — 2026-12-23
+
+- Added browser-print `/print/receipt/[orderId]` (58 mm/80 mm CSS), `/print/kitchen/[orderId]` (no prices or contacts), `/print/test`, print API authorization (`DEC-28`), temporary width helper (later replaced in WP-17, `DEC-27`), and `docs/printer-validation.md`.
+
+## WP-10 — 2026-12-22 to 2026-12-23
+
+- Added append-only `payments` and `refunds`, gap-free FY `invoices` (`DEC-15`/`DEC-18` resolved), split payments, idempotent money writes, refund limits/owner approval, discount caps/overrides, and billing panels on order detail (`cash_session_id` deferred to WP-15, `DEC-26`).
+
+## WP-09 — 2026-12-22
+
+- Added `v_kds_tickets`, KDS/dispatch services, item-completion and unpaid-completion override guards (`DEC-24`/`DEC-25`), landscape 3-column `/kds` board (48 px+ buttons, optional sound toggle, 5s polling fallback), and mobile `/dispatch` screen.
+
+## WP-08 — 2026-12-22
+
+- Granted `order.view_financial` to Cashier (`DEC-22`), added `AGGREGATOR_API_ENABLED` flag (default `false`, `DEC-23`), Zomato/Swiggy manual-entry flow with basis-point commissions and DB duplicate lookup, and `scripts/check-no-aggregator-calls.mjs`.
+
+## WP-07 — 2026-12-22
+
+- Added `v_order_list` view and Realtime publication (`DEC-21`), unified `/orders` queue with exact status tab counts, IST/channel/phone filters, overdue text highlights, desktop drawer & mobile detail page, role-based financial/contact redaction (`DEC-20`), and 10s polling fallback.
+
+## WP-06 — 2026-12-22
+
+- Added shared order pricing preview/server engine, `/orders/new` responsive two-column UI for Phone/WhatsApp/Walk-in/Other, IndexedDB 3s draft preservation, session idempotency key, confirmation screen (`DEC-18`), and E2E sign-in wait follow-up (`DEC-19`).
+
+## WP-05 — 2026-12-22
+
+- Added `orders`, `order_items`, `order_item_modifiers`, append-only `order_status_events`, `order_number_seq`, `aggregator_orders`, status transition trigger (`DEC-16`), `createOrder`/`transitionOrder`/`editOrder`/`onOrderAccepted` hook, stubbed correction workflow (`DEC-17`), and replaced WP-04 history stub (`DEC-12`).
+
+## WP-04 — 2026-12-22
+
+- Added `customers`, `customer_addresses`, `delivery_areas`, E.164 phone normalizer (`+91`), server-side contact masking (`DEC-11`), logger phone/address redaction, retention dry-run query (`DEC-12`), and customer/delivery-area UI.
+
+## WP-03 — 2026-12-22
+
+- Added `products`, `product_variants`, `modifier_groups`, effective-dated versioned `modifiers` (`DEC-08`), `product_modifier_groups`, duplicate SKU guard, availability check, deactivate-only menu UI (`DEC-10`), and skipped image upload (`DEC-09`).
+
+## WP-02 — 2026-12-22
+
+- Added `business_settings`, `operating_hours`, `order_targets`, `tax_categories`, `tax_rates` (`btree_gist` overlap exclusion), `invoice_sequences`, integer paise & round-half-up `calculateTax()`, DEC-03 Manager scope, DEC-05 trusted Android 30-day session flag, and audited Settings/Tax UI.
+
+## WP-01 — 2026-12-22
+
+- Added `businesses`, `users`, `roles`, `permissions`, `role_permissions`, append-only `audit_logs`, `idempotency_keys`, idempotent PRD 4.2/4.3 seeding, Supabase Auth sign-in/out, `requirePermission()`, transactional `writeAudit()`, idempotency helper, rate limiting (`DEC-04`), re-auth dialog, and sign-in/not-authorized pages.
+
+## WP-00 — 2026-12-22
+
+- Initialized Next.js 15 App Router, TypeScript strict, Tailwind v4, pnpm, ESLint, Prettier, Vitest, Playwright (desktop & Android), Drizzle baseline migration (`DEC-01`), local Supabase stack (`ENV-01`–`ENV-03`), disabled Sentry wiring (`DEC-02`), GitHub Actions CI, and `/health` endpoint.
