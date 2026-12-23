@@ -149,6 +149,24 @@ export const idempotencyKeys = pgTable(
   ],
 );
 
+/**
+ * Shared Postgres rate-limit store replacing the WP-01 in-memory limiter (DEC-04 / WP-19).
+ * Keyed by `(bucket, window_start)` for safe atomic increments across processes.
+ */
+export const rateLimits = pgTable(
+  "rate_limits",
+  {
+    bucket: text("bucket").notNull(),
+    windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+    hits: integer("hits").notNull().default(0),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ name: "rate_limits_pkey", columns: [table.bucket, table.windowStart] }),
+    index("rate_limits_expires_idx").on(table.expiresAt),
+  ],
+);
+
 // ---------------------------------------------------------------------------
 // Section 2 & 3 (minimal FK target): Settings, tax, invoicing, categories
 // ---------------------------------------------------------------------------
@@ -1279,6 +1297,7 @@ export type User = typeof users.$inferSelect;
 export type Permission = typeof permissions.$inferSelect;
 export type AuditLog = typeof auditLogs.$inferSelect;
 export type IdempotencyKeyRow = typeof idempotencyKeys.$inferSelect;
+export type RateLimitRow = typeof rateLimits.$inferSelect;
 export type Category = typeof categories.$inferSelect;
 export type BusinessSettings = typeof businessSettings.$inferSelect;
 export type TillPrinterSetting = typeof tillPrinterSettings.$inferSelect;

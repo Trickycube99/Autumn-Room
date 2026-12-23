@@ -169,6 +169,27 @@
       "when": 1798036096482,
       "tag": "0023_printer_settings_and_feature_flags",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798055089747,
+      "tag": "0024_rate_limits",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798055090660,
+      "tag": "0025_rls_policies",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798055091531,
+      "tag": "0026_retention_and_purge_jobs",
+      "breakpoints": true
     }
   ]
 }
