@@ -138,8 +138,17 @@ test.describe("WP-13 purchasing UI, immutability, and RBAC", () => {
     await page.getByRole("button", { name: "Create PO from low stock" }).click();
     await expect(page.getByText(/Pre-filled PO lines/i)).toBeVisible();
     await page.getByLabel("Supplier").selectOption({ label: `E2E Mill ${tag}` });
-    await page.getByRole("button", { name: "Create PO" }).click();
+    await Promise.all([
+      page.waitForResponse(
+        (res) =>
+          res.url().includes("/api/purchasing/purchase-orders") &&
+          res.request().method() === "GET" &&
+          res.ok(),
+      ),
+      page.getByRole("button", { name: "Create PO" }).click(),
+    ]);
     await expect(page.getByText(/Created purchase order PO-/i)).toBeVisible();
+    await expect(page.getByText(/Loading/i)).toHaveCount(0);
 
     // Receive goods against this test's own newly created PO (avoid parallel collision)
     const poCard = page
@@ -149,14 +158,18 @@ test.describe("WP-13 purchasing UI, immutability, and RBAC", () => {
       .last();
     await poCard.getByRole("button", { name: "Receive goods" }).click();
     // Wait for pre-filled receipt lines to render, then fill expiry dates for perishable items
-    await expect(page.getByRole("combobox", { name: "Receipt line 1 ingredient" })).toBeVisible();
-    const ingSelects = page.getByRole("combobox", { name: /^Receipt line \d+ ingredient$/ });
+    await expect(page.locator('select[aria-label="Receipt line 1 ingredient"]')).toBeVisible();
+    const ingSelects = page.locator(
+      'select[aria-label^="Receipt line "][aria-label$=" ingredient"]',
+    );
     const lineCount = await ingSelects.count();
     expect(lineCount).toBeGreaterThan(0);
     for (let i = 0; i < lineCount; i += 1) {
       const selectedText = await ingSelects.nth(i).locator("option:checked").textContent();
       if (selectedText?.includes("perishable")) {
-        await page.getByLabel(`Receipt line ${i + 1} expiry date`).fill("2027-01-15");
+        await page
+          .locator(`input[aria-label="Receipt line ${i + 1} expiry date"]`)
+          .fill("2027-01-15");
       }
     }
     await page.getByRole("button", { name: "Post goods receipt" }).click();
