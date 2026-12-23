@@ -150,6 +150,9 @@ test.describe("WP-13 purchasing UI, immutability, and RBAC", () => {
     await expect(page.getByText(/Created purchase order PO-/i)).toBeVisible();
     await expect(page.getByText(/Loading/i)).toHaveCount(0);
 
+    // Wait for initial/create refreshes to settle so loadAll() does not unmount the receipt form mid-fill
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByText(/Loading purchasing data/i)).toHaveCount(0);
     // Receive goods against this test's own newly created PO (avoid parallel collision)
     const poCard = page
       .locator("tr, article, li, div")
@@ -158,12 +161,12 @@ test.describe("WP-13 purchasing UI, immutability, and RBAC", () => {
       .last();
     await poCard.getByRole("button", { name: "Receive goods" }).click();
     // Wait for pre-filled receipt lines to render, then fill expiry dates for perishable items
-    await expect(page.locator('select[aria-label="Receipt line 1 ingredient"]')).toBeVisible();
     const ingSelects = page.locator(
       'select[aria-label^="Receipt line "][aria-label$=" ingredient"]',
     );
+    await expect(ingSelects.first()).toBeVisible();
+    await expect.poll(() => ingSelects.count()).toBeGreaterThan(0);
     const lineCount = await ingSelects.count();
-    expect(lineCount).toBeGreaterThan(0);
     for (let i = 0; i < lineCount; i += 1) {
       const selectedText = await ingSelects.nth(i).locator("option:checked").textContent();
       if (selectedText?.includes("perishable")) {
