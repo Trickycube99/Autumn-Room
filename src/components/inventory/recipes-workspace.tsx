@@ -113,7 +113,14 @@ export function RecipesWorkspace({
       setYieldQty("1");
       setLines(
         ingredients[0]
-          ? [{ ingredientId: ingredients[0].id, quantity: "1", unit: ingredients[0].baseUnit, wasteFactorPct: "0" }]
+          ? [
+              {
+                ingredientId: ingredients[0].id,
+                quantity: "1",
+                unit: ingredients[0].baseUnit,
+                wasteFactorPct: "0",
+              },
+            ]
           : [],
       );
     }
@@ -238,7 +245,9 @@ export function RecipesWorkspace({
 
         <section className="rounded-md border border-border bg-card p-4" aria-label="Recipe editor">
           {!selectedRow ? (
-            <p className="text-sm text-muted-foreground">Select a product to view or edit its recipe.</p>
+            <p className="text-sm text-muted-foreground">
+              Select a product to view or edit its recipe.
+            </p>
           ) : (
             <form onSubmit={handleSave} className="space-y-4">
               <div>
@@ -250,7 +259,9 @@ export function RecipesWorkspace({
                 </p>
               </div>
 
-              {selectedRow.activeRecipe && canViewCost && selectedRow.activeRecipe.estimatedCostPaise !== undefined ? (
+              {selectedRow.activeRecipe &&
+              canViewCost &&
+              selectedRow.activeRecipe.estimatedCostPaise !== undefined ? (
                 <p className="rounded bg-secondary/60 px-3 py-1.5 text-sm">
                   Estimated cost per yield:{" "}
                   <strong>{formatInr(BigInt(selectedRow.activeRecipe.estimatedCostPaise))}</strong>
@@ -282,7 +293,9 @@ export function RecipesWorkspace({
                       value={line.ingredientId}
                       onChange={(e) =>
                         setLines((prev) =>
-                          prev.map((l, i) => (i === idx ? { ...l, ingredientId: e.target.value } : l)),
+                          prev.map((l, i) =>
+                            i === idx ? { ...l, ingredientId: e.target.value } : l,
+                          ),
                         )
                       }
                       className="rounded border border-input bg-background px-2 py-1 text-sm sm:col-span-5"
@@ -335,7 +348,9 @@ export function RecipesWorkspace({
                       value={line.wasteFactorPct}
                       onChange={(e) =>
                         setLines((prev) =>
-                          prev.map((l, i) => (i === idx ? { ...l, wasteFactorPct: e.target.value } : l)),
+                          prev.map((l, i) =>
+                            i === idx ? { ...l, wasteFactorPct: e.target.value } : l,
+                          ),
                         )
                       }
                       className="rounded border border-input bg-background px-2 py-1 text-sm sm:col-span-2"

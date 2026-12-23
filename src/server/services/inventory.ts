@@ -510,7 +510,10 @@ export async function getIngredientDetail(
     .select()
     .from(ingredientBatches)
     .where(eq(ingredientBatches.ingredientId, ingredientId))
-    .orderBy(sql`${ingredientBatches.expiryDate} ASC NULLS LAST`, desc(ingredientBatches.createdAt));
+    .orderBy(
+      sql`${ingredientBatches.expiryDate} ASC NULLS LAST`,
+      desc(ingredientBatches.createdAt),
+    );
 
   const batches = rawBatches.map((b) => ({
     id: b.id,
@@ -817,7 +820,8 @@ export async function recordOpeningStock(
       );
     }
 
-    const shouldCreateBatch = ing.isPerishable || Boolean(input.batchCode) || Boolean(input.expiryDate);
+    const shouldCreateBatch =
+      ing.isPerishable || Boolean(input.batchCode) || Boolean(input.expiryDate);
     let batchId: string | null = null;
     const effectiveCost = input.unitCostPaise ?? ing.defaultUnitCostPaise ?? null;
 
@@ -982,7 +986,7 @@ export async function recordManualMovement(
         if (mv) createdMovementIds.push(mv.id.toString());
       }
     } else {
-      let targetBatchId: string | null = input.batchId ?? null;
+      const targetBatchId: string | null = input.batchId ?? null;
       if (targetBatchId) {
         const [batch] = await tx
           .select()
@@ -1181,11 +1185,7 @@ async function loadProductActiveRecipe(db: Executor, productId: string, includeC
   };
 }
 
-export async function getProductRecipe(
-  db: Executor,
-  actor: AuthenticatedUser,
-  productId: string,
-) {
+export async function getProductRecipe(db: Executor, actor: AuthenticatedUser, productId: string) {
   if (!actor.permissions.has("inventory.view") && !actor.permissions.has("recipe.manage")) {
     throw new AppError(403, "FORBIDDEN", "Permission inventory.view or recipe.manage is required.");
   }
@@ -1324,10 +1324,7 @@ export async function saveRecipeVersion(
 
     const nextVersion = currentActive ? currentActive.version + 1 : 1;
     if (currentActive) {
-      await tx
-        .update(recipes)
-        .set({ effectiveTo: now })
-        .where(eq(recipes.id, currentActive.id));
+      await tx.update(recipes).set({ effectiveTo: now }).where(eq(recipes.id, currentActive.id));
     }
 
     const [created] = await tx
@@ -1362,9 +1359,7 @@ export async function saveRecipeVersion(
       action: "recipe.version_created",
       entityType: "recipe",
       entityId: created.id,
-      before: currentActive
-        ? { version: currentActive.version, recipeId: currentActive.id }
-        : null,
+      before: currentActive ? { version: currentActive.version, recipeId: currentActive.id } : null,
       after: {
         version: created.version,
         productId: prod.id,
@@ -1410,6 +1405,7 @@ export async function deductStockForAcceptedOrder(
     itemsProcessed += 1;
 
     let itemCostPaise = 0n;
+    let itemMovementsCreated = 0;
     let usedRecipeId: string | null = null;
 
     // 1. Recipe consumption (D1) — idempotent per (order_item, ingredient)
@@ -1484,8 +1480,7 @@ export async function deductStockForAcceptedOrder(
         for (let idx = 0; idx < allocations.length; idx++) {
           const alloc = allocations[idx]!;
           const refType = idx === 0 ? "order_item" : "order_item_batch_split";
-          const refId =
-            idx === 0 ? item.id : `${item.id}:${alloc.batchId ?? "deficit"}`;
+          const refId = idx === 0 ? item.id : `${item.id}:${alloc.batchId ?? "deficit"}`;
 
           await tx.insert(stockMovements).values({
             businessId: event.businessId,
@@ -1501,6 +1496,7 @@ export async function deductStockForAcceptedOrder(
             overrideBy,
           });
           movementsCreated += 1;
+          itemMovementsCreated += 1;
           itemCostPaise += computeCostPaise(alloc.qtyMillis, alloc.unitCostPaise);
         }
 
@@ -1608,6 +1604,7 @@ export async function deductStockForAcceptedOrder(
           overrideBy,
         });
         movementsCreated += 1;
+        itemMovementsCreated += 1;
         itemCostPaise += computeCostPaise(alloc.qtyMillis, alloc.unitCostPaise);
       }
 
@@ -1631,7 +1628,9 @@ export async function deductStockForAcceptedOrder(
       }
     }
 
-    if (usedRecipeId || itemCostPaise > 0n) {
+    // Only write recipe_id and cost_snapshot_paise when new movements were created,
+    // so repeat idempotent calls NEVER overwrite an existing cost snapshot with 0.
+    if (itemMovementsCreated > 0) {
       await tx
         .update(orderItems)
         .set({

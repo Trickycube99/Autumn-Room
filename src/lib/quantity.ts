@@ -140,7 +140,10 @@ export function formatQtyDisplay(raw: string | bigint): string {
  * Converts a quantity (`numeric(14,3)`) using a conversion factor (`numeric(14,6)`).
  * Returns scaled millis (`numeric(14,3)`), rounded half-up.
  */
-export function convertQtyToBaseMillis(qtyRaw: string | number, factorRaw: string | number): bigint {
+export function convertQtyToBaseMillis(
+  qtyRaw: string | number,
+  factorRaw: string | number,
+): bigint {
   const qtyMillis = parseQtyMillis(qtyRaw);
   const factorMicros = parseFactorMicros(factorRaw);
   return divRoundHalfUp(qtyMillis * factorMicros, CONVERSION_FACTOR);

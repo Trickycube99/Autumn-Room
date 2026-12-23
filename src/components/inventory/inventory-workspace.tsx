@@ -167,7 +167,8 @@ export function InventoryWorkspace({
         baseUnit,
         reorderLevelBase: reorderLevel || "0",
         isPerishable,
-        defaultUnitCostPaise: canViewCost && defaultCostPaise.trim() ? defaultCostPaise.trim() : null,
+        defaultUnitCostPaise:
+          canViewCost && defaultCostPaise.trim() ? defaultCostPaise.trim() : null,
       }),
     });
     const json = (await res.json()) as { ingredient?: IngredientRow; message?: string };
@@ -308,7 +309,10 @@ export function InventoryWorkspace({
           className="rounded-md border border-border bg-card p-4"
         >
           <h2 className="mb-3 text-sm font-semibold">Add ingredient</h2>
-          <form onSubmit={handleCreateIngredient} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+          <form
+            onSubmit={handleCreateIngredient}
+            className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6"
+          >
             <label className="flex flex-col gap-1 text-xs font-medium">
               SKU
               <input
@@ -479,7 +483,10 @@ export function InventoryWorkspace({
           )}
         </section>
 
-        <aside className="space-y-4 rounded-md border border-border bg-card p-4" aria-label="Ingredient detail">
+        <aside
+          className="space-y-4 rounded-md border border-border bg-card p-4"
+          aria-label="Ingredient detail"
+        >
           {detailLoading ? (
             <p className="text-sm text-muted-foreground">Loading detail…</p>
           ) : !selectedDetail ? (
@@ -501,7 +508,10 @@ export function InventoryWorkspace({
               </div>
 
               {canAdjust ? (
-                <form onSubmit={handleOpeningStock} className="space-y-2 border-b border-border pb-3">
+                <form
+                  onSubmit={handleOpeningStock}
+                  className="space-y-2 border-b border-border pb-3"
+                >
                   <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                     Opening stock
                   </h3>
@@ -566,7 +576,10 @@ export function InventoryWorkspace({
               ) : null}
 
               {canAdjust ? (
-                <form onSubmit={handleManualMovement} className="space-y-2 border-b border-border pb-3">
+                <form
+                  onSubmit={handleManualMovement}
+                  className="space-y-2 border-b border-border pb-3"
+                >
                   <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                     Record movement
                   </h3>

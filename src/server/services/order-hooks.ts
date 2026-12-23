@@ -13,10 +13,7 @@ export interface OrderAcceptedEvent {
  * Hook invoked once inside the `NEW -> ACCEPTED` transaction (WP-05 / WP-12 D1).
  * Executes recipe-based and modifier-based stock deduction inside the same transaction.
  */
-export async function onOrderAccepted(
-  tx: DbTransaction,
-  event: OrderAcceptedEvent,
-): Promise<void> {
+export async function onOrderAccepted(tx: DbTransaction, event: OrderAcceptedEvent): Promise<void> {
   await deductStockForAcceptedOrder(tx, {
     orderId: event.orderId,
     businessId: event.businessId,
