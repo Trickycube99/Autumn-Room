@@ -169,8 +169,7 @@ export function diffDailyTotals(
     mismatchedDays,
     missingInCsv,
     missingInPos,
-    hasDifferences:
-      mismatchedDays.length > 0 || missingInCsv.length > 0 || missingInPos.length > 0,
+    hasDifferences: mismatchedDays.length > 0 || missingInCsv.length > 0 || missingInPos.length > 0,
   };
 }
 

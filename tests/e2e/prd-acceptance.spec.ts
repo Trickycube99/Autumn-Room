@@ -19,7 +19,11 @@ import {
 } from "@/server/db/schema";
 import { DEFAULT_BUSINESS_ID, seedIdentity } from "@/server/db/seed-identity";
 import { seedUnitConversions } from "@/server/db/seed-inventory";
-import { createIngredient, recordOpeningStock, saveRecipeVersion } from "@/server/services/inventory";
+import {
+  createIngredient,
+  recordOpeningStock,
+  saveRecipeVersion,
+} from "@/server/services/inventory";
 import { createCategory, createProduct } from "@/server/services/menu";
 import { createOrder, transitionOrder } from "@/server/services/orders";
 import { createSupplier, postGoodsReceipt } from "@/server/services/purchasing";
@@ -308,13 +312,19 @@ test.describe("WP-20 PRD acceptance suite", () => {
 
     const search = page.getByLabel("Search menu");
     await search.fill(productName);
-    await page.getByRole("button", { name: new RegExp(productName) }).first().click();
+    await page
+      .getByRole("button", { name: new RegExp(productName) })
+      .first()
+      .click();
 
     await page.getByLabel("Customer name").fill(`Phone Buyer ${tag}`);
     await page.getByRole("button", { name: "Create order" }).click();
 
     await expect(page.getByText(/Order confirmed|Order created/i)).toBeVisible();
-    const orderNumText = await page.getByText(/AR-\d+/).first().textContent();
+    const orderNumText = await page
+      .getByText(/AR-\d+/)
+      .first()
+      .textContent();
     expect(orderNumText).toMatch(/AR-\d+/);
 
     const db = getDb();
@@ -365,8 +375,7 @@ test.describe("WP-20 PRD acceptance suite", () => {
 
     await Promise.all([
       page.waitForResponse(
-        (res) =>
-          res.url().includes("/transition") && res.request().method() === "POST" && res.ok(),
+        (res) => res.url().includes("/transition") && res.request().method() === "POST" && res.ok(),
       ),
       ticket.getByRole("button", { name: "Mark ready" }).click(),
     ]);
@@ -417,7 +426,10 @@ test.describe("WP-20 PRD acceptance suite", () => {
     expect(Number(afterStock?.onHandBase ?? 0)).toBeCloseTo(startQty - 150, 3);
 
     const [mov] = await db
-      .select({ movementType: stockMovements.movementType, delta: stockMovements.quantityDeltaBase })
+      .select({
+        movementType: stockMovements.movementType,
+        delta: stockMovements.quantityDeltaBase,
+      })
       .from(stockMovements)
       .where(
         and(
@@ -465,7 +477,10 @@ test.describe("WP-20 PRD acceptance suite", () => {
     expect(Number(restoredRow?.onHandBase ?? 0)).toBeCloseTo(startQty, 3);
 
     const [restoreMov] = await db
-      .select({ movementType: stockMovements.movementType, delta: stockMovements.quantityDeltaBase })
+      .select({
+        movementType: stockMovements.movementType,
+        delta: stockMovements.quantityDeltaBase,
+      })
       .from(stockMovements)
       .where(
         and(

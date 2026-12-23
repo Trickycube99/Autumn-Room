@@ -215,13 +215,7 @@ export interface DemoSeedFixture {
         | "CANCELLED"
         | null;
       toStatus:
-        | "NEW"
-        | "ACCEPTED"
-        | "PREPARING"
-        | "READY"
-        | "DISPATCHED"
-        | "COMPLETED"
-        | "CANCELLED";
+        "NEW" | "ACCEPTED" | "PREPARING" | "READY" | "DISPATCHED" | "COMPLETED" | "CANCELLED";
       changedBy: string;
       reason: string | null;
       createdAt: string;
@@ -625,7 +619,8 @@ export async function loadDemoSeed(
               preparedAt: item.preparedAt ? new Date(item.preparedAt) : null,
               notes: item.notes,
               recipeId: item.recipeId,
-              costSnapshotPaise: item.costSnapshotPaise !== null ? BigInt(item.costSnapshotPaise) : null,
+              costSnapshotPaise:
+                item.costSnapshotPaise !== null ? BigInt(item.costSnapshotPaise) : null,
             })
             .onConflictDoNothing({ target: orderItems.id });
         }

@@ -66,10 +66,9 @@ describe("WP-20 parallel-run reconciliation script (v_daily_sales_ist)", () => {
     expect(wrongReport.mismatchedDays[0]?.countDiff).toBe(0);
 
     // 3. CSV with a missing day (owner has 2026-12-21 absent from POS, while POS has 2026-12-20 absent from CSV)
-    const missingDayCsv = [
-      "date,order_count,gross_sales_rupees",
-      `2026-12-21,12,3500.00`,
-    ].join("\n");
+    const missingDayCsv = ["date,order_count,gross_sales_rupees", `2026-12-21,12,3500.00`].join(
+      "\n",
+    );
     const ownerRows = parseOwnerCsv(missingDayCsv);
     const missingReport = diffDailyTotals(ownerRows, [posRow!]);
     expect(missingReport.hasDifferences).toBe(true);
