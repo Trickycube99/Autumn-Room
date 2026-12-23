@@ -32,7 +32,13 @@ export function ShiftToggle({ initialOnShift }: { initialOnShift: boolean }) {
           {onShift ? "ON SHIFT" : "OFF SHIFT"}
         </strong>
       </span>
-      <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void toggle()}>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={busy}
+        onClick={() => void toggle()}
+      >
         {onShift ? "Go off shift" : "Start shift"}
       </Button>
     </div>

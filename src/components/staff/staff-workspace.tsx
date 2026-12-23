@@ -63,10 +63,7 @@ export function StaffWorkspace({
   const load = useCallback(async () => {
     setError(null);
     const params = search.trim() ? `?search=${encodeURIComponent(search.trim())}` : "";
-    const [stRes, rlRes] = await Promise.all([
-      fetch(`/api/staff${params}`),
-      fetch("/api/roles"),
-    ]);
+    const [stRes, rlRes] = await Promise.all([fetch(`/api/staff${params}`), fetch("/api/roles")]);
     const stJson = (await stRes.json()) as { staff?: StaffRow[]; message?: string };
     const rlJson = (await rlRes.json()) as {
       roles?: RoleRow[];
@@ -218,12 +215,18 @@ export function StaffWorkspace({
       </header>
 
       {error ? (
-        <div role="alert" className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-900">
+        <div
+          role="alert"
+          className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-900"
+        >
           {error}
         </div>
       ) : null}
       {notice ? (
-        <div role="status" className="rounded border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900">
+        <div
+          role="status"
+          className="rounded border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900"
+        >
           {notice}
         </div>
       ) : null}
@@ -394,7 +397,8 @@ export function StaffWorkspace({
                     <span className="font-semibold">{role.name}</span>{" "}
                     <code className="rounded bg-secondary px-1.5 py-0.5 text-xs">{role.key}</code>{" "}
                     <span className="text-xs text-muted-foreground">
-                      · {role.isSystem ? "System role" : "Custom role"} · {role.activeUserCount} active
+                      · {role.isSystem ? "System role" : "Custom role"} · {role.activeUserCount}{" "}
+                      active
                     </span>
                   </div>
                   {isOwner && !role.isSystem ? (

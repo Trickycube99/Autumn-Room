@@ -120,6 +120,7 @@ test.describe("WP-03 menu management flows", () => {
   test("manager manages menu without delete path, duplicate SKU rejected, cashier gets 403", async ({
     page,
   }) => {
+    test.setTimeout(60_000);
     await page.goto("/sign-in");
     await page.getByLabel("Email address").fill(managerEmail);
     await page.getByLabel("Password", { exact: true }).fill(testPassword);

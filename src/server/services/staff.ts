@@ -6,13 +6,7 @@ import { assertCanManageStaff } from "@/server/auth/policies";
 import { requirePermission, type AuthenticatedUser } from "@/server/auth/session";
 import { createSupabaseAdminClient } from "@/server/auth/supabase";
 import type { Database } from "@/server/db";
-import {
-  auditLogs,
-  permissions,
-  rolePermissions,
-  roles,
-  users,
-} from "@/server/db/schema";
+import { auditLogs, permissions, rolePermissions, roles, users } from "@/server/db/schema";
 import { writeAudit } from "./audit";
 
 function getPgErrorCode(err: unknown): string | undefined {
@@ -234,7 +228,11 @@ export async function updateStaffUser(
     }
 
     // Privilege escalation guard: no user may ever change their own role.
-    if (input.roleId !== undefined && input.roleId !== existing.roleId && targetUserId === actor.id) {
+    if (
+      input.roleId !== undefined &&
+      input.roleId !== existing.roleId &&
+      targetUserId === actor.id
+    ) {
       throw new AuthError(403, "SELF_ROLE_CHANGE_FORBIDDEN", "You cannot change your own role.");
     }
 
@@ -396,7 +394,10 @@ export async function createCustomRole(
   // DEC-03 / DEC-40: Owner only. Managers cannot create roles or grant permissions.
   assertCanManageStaff(actor, { action: "change_permissions" });
 
-  const key = input.key.trim().toLowerCase().replace(/[^a-z0-9_]/g, "_");
+  const key = input.key
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_]/g, "_");
   const name = input.name.trim();
   if (!key || !name) {
     throw new AppError(400, "VALIDATION_ERROR", "Role key and name are required.");
@@ -487,11 +488,7 @@ export async function updateRole(
 
     if (input.key !== undefined && input.key.trim().toLowerCase() !== existing.key) {
       if (existing.isSystem) {
-        throw new AppError(
-          400,
-          "SYSTEM_ROLE_KEY_IMMUTABLE",
-          "System role keys cannot be changed.",
-        );
+        throw new AppError(400, "SYSTEM_ROLE_KEY_IMMUTABLE", "System role keys cannot be changed.");
       }
     }
 
@@ -542,7 +539,10 @@ export async function updateRole(
 
     const nextKey =
       !existing.isSystem && input.key !== undefined
-        ? input.key.trim().toLowerCase().replace(/[^a-z0-9_]/g, "_")
+        ? input.key
+            .trim()
+            .toLowerCase()
+            .replace(/[^a-z0-9_]/g, "_")
         : existing.key;
 
     const [updated] = await tx
@@ -554,8 +554,7 @@ export async function updateRole(
     await writeAudit(tx, {
       businessId: actor.businessId,
       actorUserId: actor.id,
-      action:
-        input.permissionKeys !== undefined ? "role.permissions_updated" : "role.updated",
+      action: input.permissionKeys !== undefined ? "role.permissions_updated" : "role.updated",
       entityType: "role",
       entityId: existing.id,
       before: { key: existing.key, name: existing.name, permissionKeys: beforePerms },
@@ -632,11 +631,7 @@ export async function deleteCustomRole(db: Database, actor: AuthenticatedUser, r
 // Shift status (SEC-05)
 // ---------------------------------------------------------------------------
 
-export async function setOwnShiftStatus(
-  db: Database,
-  actor: AuthenticatedUser,
-  onShift: boolean,
-) {
+export async function setOwnShiftStatus(db: Database, actor: AuthenticatedUser, onShift: boolean) {
   return db.transaction(async (tx) => {
     const [beforeRow] = await tx
       .select({ onShift: users.onShift })
