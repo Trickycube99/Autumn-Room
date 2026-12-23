@@ -23,11 +23,7 @@ import {
   refunds,
   users,
 } from "@/server/db/schema";
-import type {
-  SerializedInvoice,
-  SerializedPayment,
-  SerializedRefund,
-} from "./billing";
+import type { SerializedInvoice, SerializedPayment, SerializedRefund } from "./billing";
 import { canSeeUnmaskedContact } from "./customers";
 
 export interface OrderListFilters {
@@ -619,11 +615,7 @@ export async function getOrderDetail(
         .from(payments)
         .where(eq(payments.orderId, row.id))
         .orderBy(asc(payments.createdAt)),
-      db
-        .select()
-        .from(refunds)
-        .where(eq(refunds.orderId, row.id))
-        .orderBy(asc(refunds.createdAt)),
+      db.select().from(refunds).where(eq(refunds.orderId, row.id)).orderBy(asc(refunds.createdAt)),
       db
         .select()
         .from(invoices)

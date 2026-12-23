@@ -32,7 +32,12 @@ export async function POST(request: Request, context: { params: Promise<{ invoic
       );
     }
 
-    const invoice = await voidInvoice(getDb(), user, parsedParams.data.invoiceId, parsedBody.data.reason);
+    const invoice = await voidInvoice(
+      getDb(),
+      user,
+      parsedParams.data.invoiceId,
+      parsedBody.data.reason,
+    );
     return NextResponse.json({ invoice });
   } catch (err) {
     return toErrorResponse(err);

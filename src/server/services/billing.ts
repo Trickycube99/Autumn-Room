@@ -286,7 +286,10 @@ export async function issueInvoiceInTx(
     ratesByCatId.set(r.taxCategoryId, list);
   }
 
-  const taxBreakdownMap = new Map<string, { component: string; rateBps: number; taxPaise: bigint }>();
+  const taxBreakdownMap = new Map<
+    string,
+    { component: string; rateBps: number; taxPaise: bigint }
+  >();
   for (const item of itemRows) {
     const cat = taxCatByCode.get(item.taxCategoryCode);
     if (cat) {
@@ -408,9 +411,7 @@ export async function issueInvoice(
   if (!actor.permissions.has("payment.record") && !actor.permissions.has("order.view_financial")) {
     throw new AuthError(403, "FORBIDDEN", "Missing permission to issue invoice.");
   }
-  return db.transaction((tx) =>
-    issueInvoiceInTx(tx, { businessId: actor.businessId, orderId }),
-  );
+  return db.transaction((tx) => issueInvoiceInTx(tx, { businessId: actor.businessId, orderId }));
 }
 
 export async function voidInvoice(
@@ -820,7 +821,11 @@ export async function applyOrderDiscount(
   let discountPaise = 0n;
   let discountBps: number | null = null;
 
-  if (input.discountPercent !== undefined && input.discountPercent !== null && input.discountPercent.trim() !== "") {
+  if (
+    input.discountPercent !== undefined &&
+    input.discountPercent !== null &&
+    input.discountPercent.trim() !== ""
+  ) {
     const cleaned = input.discountPercent.trim();
     if (!PERCENT_RE.test(cleaned)) {
       throw new AppError(400, "INVALID_DISCOUNT", "Enter a valid discount percentage.");

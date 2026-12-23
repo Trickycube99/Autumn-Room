@@ -132,6 +132,13 @@ export function OrderBillingPanel({
       setMsg({ kind: "err", text: "Refund reason is required." });
       return;
     }
+    if (needsOwnerApproval && (!approverEmail.trim() || !approverPassword)) {
+      setMsg({
+        kind: "err",
+        text: "Owner approval email and password are required for refunds above the limit.",
+      });
+      return;
+    }
     setRefBusy(true);
     try {
       const res = await fetch(`/api/orders/${order.id}/refunds`, {
@@ -205,7 +212,10 @@ export function OrderBillingPanel({
       onOrderUpdated?.(body.order);
       setMsg({ kind: "ok", text: "Discount updated." });
     } catch (err) {
-      setMsg({ kind: "err", text: err instanceof Error ? err.message : "Could not apply discount." });
+      setMsg({
+        kind: "err",
+        text: err instanceof Error ? err.message : "Could not apply discount.",
+      });
     } finally {
       setDiscBusy(false);
     }
@@ -252,7 +262,9 @@ export function OrderBillingPanel({
         return;
       }
       const refresh = await fetch(`/api/orders/${order.id}`, { cache: "no-store" });
-      const refreshed = (await refresh.json().catch(() => null)) as { order?: OrderDetailDTO } | null;
+      const refreshed = (await refresh.json().catch(() => null)) as {
+        order?: OrderDetailDTO;
+      } | null;
       if (refreshed?.order) onOrderUpdated?.(refreshed.order);
       setVoidingInvoiceId(null);
       setVoidReason("");
@@ -331,7 +343,12 @@ export function OrderBillingPanel({
               value={payRef}
               onChange={(e) => setPayRef(e.target.value)}
             />
-            <Button type="button" size="sm" disabled={payBusy} onClick={() => void handleRecordPayment()}>
+            <Button
+              type="button"
+              size="sm"
+              disabled={payBusy}
+              onClick={() => void handleRecordPayment()}
+            >
               Record
             </Button>
           </div>
@@ -384,7 +401,13 @@ export function OrderBillingPanel({
               onChange={(e) => setDiscReason(e.target.value)}
             />
           </div>
-          <Button type="button" size="sm" variant="outline" disabled={discBusy} onClick={() => void handleApplyDiscount()}>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={discBusy}
+            onClick={() => void handleApplyDiscount()}
+          >
             Apply discount
           </Button>
         </div>
@@ -510,10 +533,20 @@ export function OrderBillingPanel({
                 </div>
               ) : null}
               <div className="flex gap-2">
-                <Button type="button" size="sm" disabled={refBusy} onClick={() => void handleIssueRefund()}>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={refBusy}
+                  onClick={() => void handleIssueRefund()}
+                >
                   Confirm refund
                 </Button>
-                <Button type="button" size="sm" variant="outline" onClick={() => setShowRefund(false)}>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setShowRefund(false)}
+                >
                   Cancel
                 </Button>
               </div>
@@ -527,7 +560,13 @@ export function OrderBillingPanel({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="font-semibold uppercase tracking-wide text-muted-foreground">Invoices</h4>
           {!activeInvoice ? (
-            <Button type="button" size="sm" variant="outline" disabled={invBusy} onClick={() => void handleIssueInvoice()}>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={invBusy}
+              onClick={() => void handleIssueInvoice()}
+            >
               Issue invoice
             </Button>
           ) : null}
@@ -539,10 +578,14 @@ export function OrderBillingPanel({
             {invoicesList.map((inv) => (
               <li key={inv.id} className="space-y-1.5 rounded border border-border p-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className={`font-mono font-semibold ${inv.status === "VOID" ? "line-through text-muted-foreground" : ""}`}>
+                  <span
+                    className={`font-mono font-semibold ${inv.status === "VOID" ? "line-through text-muted-foreground" : ""}`}
+                  >
                     {inv.invoiceNumber}
                   </span>
-                  <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${inv.status === "VOID" ? "bg-destructive/15 text-destructive" : "bg-emerald-600/15 text-emerald-800 dark:text-emerald-300"}`}>
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${inv.status === "VOID" ? "bg-destructive/15 text-destructive" : "bg-emerald-600/15 text-emerald-800 dark:text-emerald-300"}`}
+                  >
                     {inv.status}
                   </span>
                 </div>
@@ -560,12 +603,23 @@ export function OrderBillingPanel({
                         value={voidReason}
                         onChange={(e) => setVoidReason(e.target.value)}
                       />
-                      <Button type="button" size="sm" variant="outline" disabled={invBusy} onClick={() => void handleVoidInvoice(inv.id)}>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={invBusy}
+                        onClick={() => void handleVoidInvoice(inv.id)}
+                      >
                         Confirm
                       </Button>
                     </div>
                   ) : (
-                    <Button type="button" size="sm" variant="outline" onClick={() => setVoidingInvoiceId(inv.id)}>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setVoidingInvoiceId(inv.id)}
+                    >
                       Void invoice
                     </Button>
                   )

@@ -61,7 +61,11 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
         password: parsedBody.data.approverPassword,
       });
       if (error || !data.user) {
-        throw new AuthError(403, "APPROVER_INVALID_CREDENTIALS", "Invalid owner approval credentials.");
+        throw new AuthError(
+          403,
+          "APPROVER_INVALID_CREDENTIALS",
+          "Invalid owner approval credentials.",
+        );
       }
       const [approverRow] = await db
         .select({ id: users.id })

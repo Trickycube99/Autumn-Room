@@ -192,6 +192,7 @@ test.describe("WP-07 unified order queue, detail, redaction, realtime & polling"
 
     // Filter to this worker's orders using search so parallel workers cannot skew counts
     await page.getByLabel("Search").fill(tag);
+    await expect(page.getByTestId("status-tab-count-ALL")).toHaveText("2");
     await expect(page.getByTestId(`order-card-${timelineOrderNumber}`)).toBeVisible();
 
     // Overdue card has explicit text badge (not color alone)

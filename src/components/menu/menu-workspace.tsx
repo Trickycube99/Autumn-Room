@@ -105,6 +105,7 @@ export function MenuWorkspace({ initialData, canManage }: MenuWorkspaceProps) {
   const [priceEditDelta, setPriceEditDelta] = useState("");
   const [priceEditEffectiveFrom, setPriceEditEffectiveFrom] = useState("");
   const [priceEditReason, setPriceEditReason] = useState("");
+  const [expandedModProdId, setExpandedModProdId] = useState<string | null>(null);
 
   async function refreshMenu(nextSearch = search) {
     const query = new URLSearchParams();
@@ -444,7 +445,7 @@ export function MenuWorkspace({ initialData, canManage }: MenuWorkspaceProps) {
             {data.categories.map((cat) => (
               <li
                 key={cat.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded border border-border px-3 py-2 text-sm"
+                className="flex flex-wrap items-center justify-between gap-2 rounded border border-border px-3 py-2 text-sm [content-visibility:auto]"
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-xs text-muted-foreground">#{cat.sortOrder}</span>
@@ -681,7 +682,7 @@ export function MenuWorkspace({ initialData, canManage }: MenuWorkspaceProps) {
             {data.products.map((prod) => (
               <article
                 key={prod.id}
-                className="space-y-3 rounded-md border border-border p-4 text-sm"
+                className="space-y-3 rounded-md border border-border p-4 text-sm [content-visibility:auto]"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
@@ -758,19 +759,33 @@ export function MenuWorkspace({ initialData, canManage }: MenuWorkspaceProps) {
                 ) : null}
 
                 {canManage && data.modifierGroups.length > 0 ? (
-                  <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
-                    <span className="font-medium text-muted-foreground">Modifier groups:</span>
-                    {data.modifierGroups.map((g) => (
-                      <label key={g.id} className="flex items-center gap-1.5">
-                        <input
-                          type="checkbox"
-                          checked={prod.modifierGroupIds.includes(g.id)}
-                          onChange={() => handleToggleModifierGroupLink(prod.id, g.id)}
-                          className="h-3.5 w-3.5 accent-primary"
-                        />
-                        {g.name}
-                      </label>
-                    ))}
+                  <div className="pt-1 text-xs">
+                    <button
+                      type="button"
+                      className="font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                      aria-expanded={expandedModProdId === prod.id}
+                      onClick={() =>
+                        setExpandedModProdId((prev) => (prev === prod.id ? null : prod.id))
+                      }
+                    >
+                      {expandedModProdId === prod.id ? "Hide" : "Manage"} modifier groups (
+                      {prod.modifierGroupIds.length} linked)
+                    </button>
+                    {expandedModProdId === prod.id ? (
+                      <div className="mt-2 flex flex-wrap items-center gap-3">
+                        {data.modifierGroups.map((g) => (
+                          <label key={g.id} className="flex items-center gap-1.5">
+                            <input
+                              type="checkbox"
+                              checked={prod.modifierGroupIds.includes(g.id)}
+                              onChange={() => handleToggleModifierGroupLink(prod.id, g.id)}
+                              className="h-3.5 w-3.5 accent-primary"
+                            />
+                            {g.name}
+                          </label>
+                        ))}
+                      </div>
+                    ) : null}
                   </div>
                 ) : null}
               </article>
