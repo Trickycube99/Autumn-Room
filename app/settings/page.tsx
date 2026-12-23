@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { SettingsNav } from "@/components/settings/settings-nav";
 import { SettingsWorkspace } from "@/components/settings/settings-workspace";
 import { Button } from "@/components/ui/button";
 import { canViewSettings } from "@/server/auth/policies";
@@ -33,6 +34,7 @@ export default async function SettingsPage() {
         </Button>
       </header>
 
+      <SettingsNav active="overview" />
       <SettingsWorkspace initialData={snapshot} isOwner={isOwner} />
     </main>
   );

@@ -307,7 +307,10 @@ export function SettingsWorkspace({ initialData, isOwner }: SettingsWorkspacePro
   return (
     <div className="space-y-8">
       {/* 1. Business profile & invoice identity */}
-      <section className="space-y-4 rounded-md border border-border bg-card p-5">
+      <section
+        id="business-profile"
+        className="space-y-4 rounded-md border border-border bg-card p-5"
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-lg font-semibold">Business profile & invoice identity</h2>
@@ -421,7 +424,10 @@ export function SettingsWorkspace({ initialData, isOwner }: SettingsWorkspacePro
       </section>
 
       {/* 2. Operational settings & manager refund limit */}
-      <section className="space-y-4 rounded-md border border-border bg-card p-5">
+      <section
+        id="operational-settings"
+        className="space-y-4 rounded-md border border-border bg-card p-5"
+      >
         <div>
           <h2 className="text-lg font-semibold">Operational settings</h2>
           <p className="text-sm text-muted-foreground">
@@ -512,7 +518,10 @@ export function SettingsWorkspace({ initialData, isOwner }: SettingsWorkspacePro
       </section>
 
       {/* 3. Operating hours */}
-      <section className="space-y-4 rounded-md border border-border bg-card p-5">
+      <section
+        id="operating-hours"
+        className="space-y-4 rounded-md border border-border bg-card p-5"
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-lg font-semibold">Operating hours (IST)</h2>
@@ -615,7 +624,10 @@ export function SettingsWorkspace({ initialData, isOwner }: SettingsWorkspacePro
       </section>
 
       {/* 4. KDS target minutes */}
-      <section className="space-y-4 rounded-md border border-border bg-card p-5">
+      <section
+        id="order-targets"
+        className="space-y-4 rounded-md border border-border bg-card p-5"
+      >
         <div>
           <h2 className="text-lg font-semibold">KDS target minutes</h2>
           <p className="text-sm text-muted-foreground">
@@ -646,7 +658,10 @@ export function SettingsWorkspace({ initialData, isOwner }: SettingsWorkspacePro
       </section>
 
       {/* 5. Tax categories & effective-dated rates */}
-      <section className="space-y-5 rounded-md border border-border bg-card p-5">
+      <section
+        id="tax-configuration"
+        className="space-y-5 rounded-md border border-border bg-card p-5"
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-lg font-semibold">Tax categories & effective-dated rates</h2>
