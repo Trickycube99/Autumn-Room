@@ -30,6 +30,8 @@ export async function getDashboardOverview(
   const canViewFinancial = actor.permissions.has("report.view_financial");
   const todayIst = toIstDateString(now);
   const { startUtc, endExclusiveUtc } = istDateRangeToUtcBounds(todayIst, todayIst);
+  const startIso = startUtc.toISOString();
+  const endIso = endExclusiveUtc.toISOString();
 
   const [
     todayKpiRows,
@@ -52,8 +54,8 @@ export async function getDashboardOverview(
         COUNT(*) FILTER (WHERE status = 'CANCELLED')::int AS cancelled_today
       FROM public.orders
       WHERE business_id = ${actor.businessId}::uuid
-        AND received_at >= ${startUtc}
-        AND received_at < ${endExclusiveUtc}
+        AND received_at >= ${startIso}::timestamptz
+        AND received_at < ${endIso}::timestamptz
     `),
     db.execute<{ cnt: number }>(sql`
       SELECT COUNT(*)::int AS cnt
@@ -90,8 +92,8 @@ export async function getDashboardOverview(
         COUNT(*)::int AS order_count
       FROM public.orders
       WHERE business_id = ${actor.businessId}::uuid
-        AND received_at >= ${startUtc}
-        AND received_at < ${endExclusiveUtc}
+        AND received_at >= ${startIso}::timestamptz
+        AND received_at < ${endIso}::timestamptz
         AND status <> 'CANCELLED'
       GROUP BY 1
       ORDER BY 1
@@ -226,6 +228,8 @@ export async function getFinancialReports(
 ) {
   requirePermission(actor, "report.view_financial");
   const { startUtc, endExclusiveUtc } = istDateRangeToUtcBounds(params.fromIst, params.toIst);
+  const startIso = startUtc.toISOString();
+  const endIso = endExclusiveUtc.toISOString();
 
   const periodExpr =
     params.granularity === "monthly"
@@ -308,8 +312,8 @@ export async function getFinancialReports(
       JOIN public.orders o ON o.id = oi.order_id
       WHERE o.business_id = ${actor.businessId}::uuid
         AND o.status <> 'CANCELLED'
-        AND o.received_at >= ${startUtc}
-        AND o.received_at < ${endExclusiveUtc}
+        AND o.received_at >= ${startIso}::timestamptz
+        AND o.received_at < ${endIso}::timestamptz
       GROUP BY oi.product_name_snapshot, oi.variant_name_snapshot
       ORDER BY SUM(oi.line_subtotal_paise) DESC, oi.product_name_snapshot ASC
       LIMIT 100
@@ -331,8 +335,8 @@ export async function getFinancialReports(
       FROM public.orders o
       WHERE o.business_id = ${actor.businessId}::uuid
         AND o.status = 'CANCELLED'
-        AND o.received_at >= ${startUtc}
-        AND o.received_at < ${endExclusiveUtc}
+        AND o.received_at >= ${startIso}::timestamptz
+        AND o.received_at < ${endIso}::timestamptz
       GROUP BY 1
       ORDER BY cancel_count DESC
     `),
@@ -347,8 +351,8 @@ export async function getFinancialReports(
         COALESCE(SUM(amount_paise), 0)::text AS refund_value_paise
       FROM public.refunds
       WHERE business_id = ${actor.businessId}::uuid
-        AND created_at >= ${startUtc}
-        AND created_at < ${endExclusiveUtc}
+        AND created_at >= ${startIso}::timestamptz
+        AND created_at < ${endIso}::timestamptz
       GROUP BY method
       ORDER BY method ASC
     `),
@@ -505,6 +509,8 @@ export async function getOperationalReports(
 ) {
   requirePermission(actor, "report.view");
   const { startUtc, endExclusiveUtc } = istDateRangeToUtcBounds(params.fromIst, params.toIst);
+  const startIso = startUtc.toISOString();
+  const endIso = endExclusiveUtc.toISOString();
 
   const [countByChannelRows, stockUsageRows, wastageRows, lowStockRows] = await Promise.all([
     db.execute<{
@@ -538,8 +544,8 @@ export async function getOperationalReports(
       JOIN public.ingredients i ON i.id = m.ingredient_id
       WHERE m.business_id = ${actor.businessId}::uuid
         AND m.movement_type IN ('RECIPE_CONSUMPTION', 'MODIFIER_CONSUMPTION', 'RECIPE_RESTORE', 'MODIFIER_RESTORE')
-        AND m.created_at >= ${startUtc}
-        AND m.created_at < ${endExclusiveUtc}
+        AND m.created_at >= ${startIso}::timestamptz
+        AND m.created_at < ${endIso}::timestamptz
       GROUP BY i.id, i.name, i.base_unit
       ORDER BY i.name ASC
     `),
@@ -562,8 +568,8 @@ export async function getOperationalReports(
       JOIN public.ingredients i ON i.id = m.ingredient_id
       WHERE m.business_id = ${actor.businessId}::uuid
         AND m.movement_type IN ('WASTAGE', 'SPOILAGE', 'EXPIRY_WRITE_OFF')
-        AND m.created_at >= ${startUtc}
-        AND m.created_at < ${endExclusiveUtc}
+        AND m.created_at >= ${startIso}::timestamptz
+        AND m.created_at < ${endIso}::timestamptz
       GROUP BY i.id, i.name, i.base_unit, m.movement_type, COALESCE(m.reason, 'No reason recorded')
       ORDER BY i.name ASC
     `),
@@ -637,6 +643,8 @@ export async function generateCsvExport(
 ): Promise<{ filename: string; csv: string; rowCount: number }> {
   requirePermission(actor, "export.run");
   const { startUtc, endExclusiveUtc } = istDateRangeToUtcBounds(params.fromIst, params.toIst);
+  const startIso = startUtc.toISOString();
+  const endIso = endExclusiveUtc.toISOString();
   const canViewCost = actor.permissions.has("inventory.view_cost");
 
   if (params.kind === "orders" || params.kind === "sales") {
@@ -674,8 +682,8 @@ export async function generateCsvExport(
         amount_paid_paise::text
       FROM public.orders
       WHERE business_id = ${actor.businessId}::uuid
-        AND received_at >= ${startUtc}
-        AND received_at < ${endExclusiveUtc}
+        AND received_at >= ${startIso}::timestamptz
+        AND received_at < ${endIso}::timestamptz
       ORDER BY received_at ASC
     `);
     headers = [
@@ -787,7 +795,14 @@ export async function generateCsvExport(
       ...(canViewCost ? ["Unit Cost (INR)", "Valuation (INR)"] : []),
     ];
     rows = data.map((r) => {
-      const base = [r.sku, r.name, r.base_unit, r.on_hand_base, r.reorder_level_base, r.stock_status];
+      const base = [
+        r.sku,
+        r.name,
+        r.base_unit,
+        r.on_hand_base,
+        r.reorder_level_base,
+        r.stock_status,
+      ];
       if (!canViewCost) return base;
       const unitCost = BigInt(r.unit_cost_paise);
       const onHandMillis = parseQtyMillis(r.on_hand_base);
@@ -825,8 +840,8 @@ export async function generateCsvExport(
       JOIN public.ingredients i ON i.id = gri.ingredient_id
       LEFT JOIN public.purchase_orders po ON po.id = gr.purchase_order_id
       WHERE gr.business_id = ${actor.businessId}::uuid
-        AND gr.received_at >= ${startUtc}
-        AND gr.received_at < ${endExclusiveUtc}
+        AND gr.received_at >= ${startIso}::timestamptz
+        AND gr.received_at < ${endIso}::timestamptz
       ORDER BY gr.received_at ASC
     `);
     headers = [

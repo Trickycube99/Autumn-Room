@@ -122,6 +122,7 @@ export function istDateRangeToUtcBounds(
 export function computePercentiles(samples: number[]): { p50: number; p75: number } {
   if (samples.length === 0) return { p50: 0, p75: 0 };
   const sorted = [...samples].sort((a, b) => a - b);
-  const at = (p: number) => sorted[Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1)]!;
+  const at = (p: number) =>
+    sorted[Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1)]!;
   return { p50: at(50), p75: at(75) };
 }

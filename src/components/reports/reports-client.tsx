@@ -11,7 +11,12 @@ interface OperationalPayload {
   fromIst: string;
   toIst: string;
   orderCountsByChannel: Array<{ channel: string; orderCount: number; cancelledCount: number }>;
-  stockUsage: Array<{ ingredientId: string; name: string; baseUnit: string; netConsumedBase: string }>;
+  stockUsage: Array<{
+    ingredientId: string;
+    name: string;
+    baseUnit: string;
+    netConsumedBase: string;
+  }>;
   wastage: Array<{
     ingredientId: string;
     name: string;
@@ -249,7 +254,10 @@ export function ReportsClient({
       ) : null}
 
       {error ? (
-        <div role="alert" className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-900">
+        <div
+          role="alert"
+          className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-900"
+        >
           {error}
         </div>
       ) : null}
@@ -284,7 +292,9 @@ export function ReportsClient({
               </p>
             </div>
             <div className="rounded-md border border-border bg-card p-3">
-              <p className="text-xs text-muted-foreground">Cancelled ({fin.totals.cancelledCount})</p>
+              <p className="text-xs text-muted-foreground">
+                Cancelled ({fin.totals.cancelledCount})
+              </p>
               <p className="text-xl font-semibold tabular-nums">
                 {formatInr(BigInt(fin.totals.cancelledTotalPaise))}
               </p>
@@ -301,7 +311,8 @@ export function ReportsClient({
                 >
                   <span>
                     <strong>{c.channel}</strong>{" "}
-                    <span className="text-muted-foreground">({c.group})</span> · {c.orderCount} orders
+                    <span className="text-muted-foreground">({c.group})</span> · {c.orderCount}{" "}
+                    orders
                   </span>
                   <span className="font-mono">
                     Gross {formatInr(BigInt(c.grossSalesPaise))} · Net{" "}

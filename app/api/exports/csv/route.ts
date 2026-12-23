@@ -12,7 +12,10 @@ export async function GET(request: Request) {
     const rawKind = url.searchParams.get("kind") ?? "orders";
     if (!(EXPORT_KINDS as readonly string[]).includes(rawKind)) {
       return NextResponse.json(
-        { code: "INVALID_EXPORT_KIND", message: "Export kind must be orders, sales, inventory, or purchases." },
+        {
+          code: "INVALID_EXPORT_KIND",
+          message: "Export kind must be orders, sales, inventory, or purchases.",
+        },
         { status: 400 },
       );
     }

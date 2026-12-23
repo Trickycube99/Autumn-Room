@@ -74,7 +74,10 @@ export function DashboardClient({ canViewFinancial }: { canViewFinancial: boolea
   if (error) {
     return (
       <main className="mx-auto max-w-6xl px-4 py-8">
-        <div role="alert" className="rounded border border-red-300 bg-red-50 p-4 text-sm text-red-900">
+        <div
+          role="alert"
+          className="rounded border border-red-300 bg-red-50 p-4 text-sm text-red-900"
+        >
           {error}
         </div>
       </main>
@@ -110,7 +113,10 @@ export function DashboardClient({ canViewFinancial }: { canViewFinancial: boolea
         </div>
       </header>
 
-      <section aria-label="Key performance indicators" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <section
+        aria-label="Key performance indicators"
+        className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+      >
         <Link
           href={`/orders?date=${data.todayIst}`}
           data-testid="kpi-orders-today"
@@ -183,7 +189,10 @@ export function DashboardClient({ canViewFinancial }: { canViewFinancial: boolea
               const gap = 8;
               const x = idx * (barWidth + gap) + 4;
               const maxBarHeight = 115;
-              const height = h.count === 0 ? 2 : Math.max(6, Math.round((h.count / maxHourCount) * maxBarHeight));
+              const height =
+                h.count === 0
+                  ? 2
+                  : Math.max(6, Math.round((h.count / maxHourCount) * maxBarHeight));
               const y = 128 - height;
               return (
                 <g key={h.hour}>
@@ -200,7 +209,13 @@ export function DashboardClient({ canViewFinancial }: { canViewFinancial: boolea
                     </title>
                   </rect>
                   {idx % 3 === 0 ? (
-                    <text x={x + barWidth / 2} y={148} textAnchor="middle" fontSize="10" fill="#52525b">
+                    <text
+                      x={x + barWidth / 2}
+                      y={148}
+                      textAnchor="middle"
+                      fontSize="10"
+                      fill="#52525b"
+                    >
                       {String(h.hour).padStart(2, "0")}
                     </text>
                   ) : null}
@@ -212,7 +227,10 @@ export function DashboardClient({ canViewFinancial }: { canViewFinancial: boolea
       </section>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <section aria-label="Needs attention" className="space-y-3 rounded-md border border-border bg-card p-4">
+        <section
+          aria-label="Needs attention"
+          className="space-y-3 rounded-md border border-border bg-card p-4"
+        >
           <h2 className="text-sm font-semibold">Needs attention</h2>
           <div className="space-y-3 text-xs">
             <div>
@@ -282,7 +300,10 @@ export function DashboardClient({ canViewFinancial }: { canViewFinancial: boolea
           </div>
         </section>
 
-        <section aria-label="Recent orders" className="space-y-3 rounded-md border border-border bg-card p-4">
+        <section
+          aria-label="Recent orders"
+          className="space-y-3 rounded-md border border-border bg-card p-4"
+        >
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold">Recent orders</h2>
             <Link href="/orders" className="text-xs underline">
