@@ -162,6 +162,13 @@
       "when": 1798035075630,
       "tag": "0022_cash_triggers_and_summary_view",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798036096482,
+      "tag": "0023_printer_settings_and_feature_flags",
+      "breakpoints": true
     }
   ]
 }

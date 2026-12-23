@@ -186,6 +186,11 @@ export const businessSettings = pgTable(
     maxDiscountPercent: numeric("max_discount_percent", { precision: 5, scale: 2 })
       .notNull()
       .default("10.00"),
+    /**
+     * Nullable DB override for the WP-08 AGGREGATOR_API_ENABLED feature flag.
+     * When NULL, falls back to `isAggregatorApiEnabled(process.env)` (default false).
+     */
+    aggregatorApiEnabled: boolean("aggregator_api_enabled"),
     customerNoticeText: text("customer_notice_text"),
     customerRetentionMonths: integer("customer_retention_months").notNull().default(24),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -212,6 +217,30 @@ export const businessSettings = pgTable(
       "business_settings_customer_retention_months_check",
       sql`${table.customerRetentionMonths} > 0`,
     ),
+  ],
+);
+
+/**
+ * Per-till printer settings (WP-17). Replaces WP-11 temporary query param / localStorage width.
+ */
+export const tillPrinterSettings = pgTable(
+  "till_printer_settings",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id),
+    tillName: text("till_name").notNull().default("Main"),
+    paperWidth: text("paper_width").notNull().default("80mm"),
+    printerLabel: text("printer_label"),
+    kitchenTicketEnabled: boolean("kitchen_ticket_enabled").notNull().default(false),
+    updatedBy: uuid("updated_by").references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique("till_printer_settings_business_till_unique").on(table.businessId, table.tillName),
+    check("till_printer_settings_paper_width_check", sql`${table.paperWidth} IN ('58mm','80mm')`),
   ],
 );
 
@@ -1252,6 +1281,7 @@ export type AuditLog = typeof auditLogs.$inferSelect;
 export type IdempotencyKeyRow = typeof idempotencyKeys.$inferSelect;
 export type Category = typeof categories.$inferSelect;
 export type BusinessSettings = typeof businessSettings.$inferSelect;
+export type TillPrinterSetting = typeof tillPrinterSettings.$inferSelect;
 export type OperatingHoursRow = typeof operatingHours.$inferSelect;
 export type OrderTarget = typeof orderTargets.$inferSelect;
 export type TaxCategory = typeof taxCategories.$inferSelect;
