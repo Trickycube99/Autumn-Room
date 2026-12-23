@@ -30,6 +30,7 @@ import {
 import { writeAudit } from "./audit";
 import { runIdempotent } from "./idempotency";
 import { assertProductAvailableForOrder, type OrderableProductSnapshot } from "./menu";
+import { restoreStockForCancelledOrder } from "./inventory";
 import { orderHooks } from "./order-hooks";
 
 export interface OrderLineInput {
@@ -715,7 +716,11 @@ export async function transitionOrder(
   to: OrderStatus,
   actor: AuthenticatedUser,
   reason?: string | null,
-  options?: { expectedVersion?: number; managerConfirmed?: boolean },
+  options?: {
+    expectedVersion?: number;
+    managerConfirmed?: boolean;
+    allowNegativeOverride?: boolean;
+  },
 ): Promise<SerializedOrderSummary> {
   const trimmedReason = reason?.trim() || null;
 
@@ -886,6 +891,16 @@ export async function transitionOrder(
         orderId: updated.id,
         businessId: updated.businessId,
         actorUserId: actor.id,
+        actorCanNegativeOverride: actor.permissions.has("inventory.negative_override"),
+        allowNegativeOverride: Boolean(options?.allowNegativeOverride),
+      });
+    } else if (to === "CANCELLED" && from === "ACCEPTED") {
+      // D2: full automatic stock restore only when cancelled before PREPARING.
+      await restoreStockForCancelledOrder(tx, {
+        orderId: updated.id,
+        businessId: updated.businessId,
+        actorUserId: actor.id,
+        reason: trimmedReason,
       });
     }
 

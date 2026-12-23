@@ -16,6 +16,7 @@ const bodySchema = z.object({
   reason: z.string().trim().max(500).nullable().optional(),
   expectedVersion: z.number().int().positive().optional(),
   managerConfirmed: z.boolean().optional(),
+  allowNegativeOverride: z.boolean().optional(),
 });
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
@@ -55,6 +56,9 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
           : {}),
         ...(parsedBody.data.managerConfirmed !== undefined
           ? { managerConfirmed: parsedBody.data.managerConfirmed }
+          : {}),
+        ...(parsedBody.data.allowNegativeOverride !== undefined
+          ? { allowNegativeOverride: parsedBody.data.allowNegativeOverride }
           : {}),
       },
     );

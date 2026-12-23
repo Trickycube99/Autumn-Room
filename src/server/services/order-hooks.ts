@@ -1,20 +1,29 @@
 import type { DbTransaction } from "@/server/db";
+import { deductStockForAcceptedOrder } from "@/server/services/inventory";
 
 export interface OrderAcceptedEvent {
   orderId: string;
   businessId: string;
   actorUserId: string;
+  actorCanNegativeOverride?: boolean;
+  allowNegativeOverride?: boolean;
 }
 
 /**
- * No-op hook invoked once inside the `NEW -> ACCEPTED` transaction (WP-05).
- * WP-12 replaces/extends this hook to run recipe-based stock deduction (D1).
+ * Hook invoked once inside the `NEW -> ACCEPTED` transaction (WP-05 / WP-12 D1).
+ * Executes recipe-based and modifier-based stock deduction inside the same transaction.
  */
 export async function onOrderAccepted(
-  _tx: DbTransaction,
-  _event: OrderAcceptedEvent,
+  tx: DbTransaction,
+  event: OrderAcceptedEvent,
 ): Promise<void> {
-  // Intentionally no-op in WP-05; no stock movements are written here.
+  await deductStockForAcceptedOrder(tx, {
+    orderId: event.orderId,
+    businessId: event.businessId,
+    actorUserId: event.actorUserId,
+    actorCanNegativeOverride: Boolean(event.actorCanNegativeOverride),
+    allowNegativeOverride: Boolean(event.allowNegativeOverride),
+  });
 }
 
 export const orderHooks = {
