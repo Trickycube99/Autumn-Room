@@ -180,6 +180,9 @@ export const businessSettings = pgTable(
     managerRefundLimitPaise: bigint("manager_refund_limit_paise", { mode: "bigint" })
       .notNull()
       .default(sql`50000`),
+    cashPaidOutLimitPaise: bigint("cash_paid_out_limit_paise", { mode: "bigint" })
+      .notNull()
+      .default(sql`50000`),
     maxDiscountPercent: numeric("max_discount_percent", { precision: 5, scale: 2 })
       .notNull()
       .default("10.00"),
@@ -199,6 +202,10 @@ export const businessSettings = pgTable(
     check(
       "business_settings_manager_refund_limit_check",
       sql`${table.managerRefundLimitPaise} >= 0`,
+    ),
+    check(
+      "business_settings_cash_paid_out_limit_check",
+      sql`${table.cashPaidOutLimitPaise} >= 0`,
     ),
     check(
       "business_settings_max_discount_percent_check",
@@ -773,8 +780,8 @@ export const payments = pgTable(
     amountPaise: bigint("amount_paise", { mode: "bigint" }).notNull(),
     reference: text("reference"),
     idempotencyKey: text("idempotency_key"),
-    /** Nullable until `cash_sessions` table is added in WP-15 (DEC-26). */
-    cashSessionId: uuid("cash_session_id"),
+    /** FK to `cash_sessions.id` attached in WP-15 (DEC-26 resolved; pre-WP-15 rows remain NULL). */
+    cashSessionId: uuid("cash_session_id").references(() => cashSessions.id),
     recordedBy: uuid("recorded_by")
       .notNull()
       .references(() => users.id),
@@ -802,8 +809,8 @@ export const refunds = pgTable(
     method: paymentMethodEnum("method").notNull(),
     reason: text("reason").notNull(),
     approvedBy: uuid("approved_by").references(() => users.id),
-    /** Nullable until `cash_sessions` table is added in WP-15 (DEC-26). */
-    cashSessionId: uuid("cash_session_id"),
+    /** FK to `cash_sessions.id` attached in WP-15 (DEC-26 resolved; pre-WP-15 rows remain NULL). */
+    cashSessionId: uuid("cash_session_id").references(() => cashSessions.id),
     issuedBy: uuid("issued_by")
       .notNull()
       .references(() => users.id),
@@ -818,6 +825,89 @@ export const refunds = pgTable(
       sql`${table.originalPaymentId} IS NOT NULL OR ${table.method} = 'CASH'`,
     ),
     index("refunds_order_idx").on(table.orderId, table.createdAt),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// Section 7 (WP-15): Cash sessions, cash movements (append-only), and expenses
+// ---------------------------------------------------------------------------
+
+export const cashSessions = pgTable(
+  "cash_sessions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id),
+    tillName: text("till_name").notNull().default("Main"),
+    openedBy: uuid("opened_by")
+      .notNull()
+      .references(() => users.id),
+    openedAt: timestamp("opened_at", { withTimezone: true }).notNull().defaultNow(),
+    openingCashPaise: bigint("opening_cash_paise", { mode: "bigint" }).notNull(),
+    closedBy: uuid("closed_by").references(() => users.id),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    countedClosingPaise: bigint("counted_closing_paise", { mode: "bigint" }),
+    expectedClosingPaise: bigint("expected_closing_paise", { mode: "bigint" }),
+    variancePaise: bigint("variance_paise", { mode: "bigint" }),
+    varianceReason: text("variance_reason"),
+  },
+  (table) => [
+    uniqueIndex("cash_sessions_one_open_per_till_unique")
+      .on(table.businessId, table.tillName)
+      .where(sql`${table.closedAt} IS NULL`),
+    check("cash_sessions_opening_cash_check", sql`${table.openingCashPaise} >= 0`),
+    check(
+      "cash_sessions_counted_closing_check",
+      sql`${table.countedClosingPaise} IS NULL OR ${table.countedClosingPaise} >= 0`,
+    ),
+    index("cash_sessions_business_opened_idx").on(table.businessId, table.openedAt),
+  ],
+);
+
+export const cashMovements = pgTable(
+  "cash_movements",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    cashSessionId: uuid("cash_session_id")
+      .notNull()
+      .references(() => cashSessions.id),
+    kind: text("kind").notNull(),
+    amountPaise: bigint("amount_paise", { mode: "bigint" }).notNull(),
+    referenceId: uuid("reference_id"),
+    reason: text("reason"),
+    recordedBy: uuid("recorded_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check("cash_movements_kind_check", sql`${table.kind} IN ('SALE','REFUND','PAID_OUT','OPENING')`),
+    index("cash_movements_session_idx").on(table.cashSessionId, table.createdAt),
+  ],
+);
+
+export const expenses = pgTable(
+  "expenses",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id),
+    category: text("category").notNull(),
+    amountPaise: bigint("amount_paise", { mode: "bigint" }).notNull(),
+    paymentMethod: paymentMethodEnum("payment_method").notNull(),
+    vendor: text("vendor"),
+    notes: text("notes"),
+    expenseDate: date("expense_date", { mode: "string" }).notNull(),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check("expenses_amount_paise_check", sql`${table.amountPaise} > 0`),
+    index("expenses_business_date_idx").on(table.businessId, table.expenseDate),
   ],
 );
 
@@ -1152,6 +1242,9 @@ export type IngredientStock = typeof ingredientStock.$inferSelect;
 export type Invoice = typeof invoices.$inferSelect;
 export type Payment = typeof payments.$inferSelect;
 export type Refund = typeof refunds.$inferSelect;
+export type CashSession = typeof cashSessions.$inferSelect;
+export type CashMovement = typeof cashMovements.$inferSelect;
+export type Expense = typeof expenses.$inferSelect;
 export type Role = typeof roles.$inferSelect;
 export type User = typeof users.$inferSelect;
 export type Permission = typeof permissions.$inferSelect;

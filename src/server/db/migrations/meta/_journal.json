@@ -148,6 +148,20 @@
       "when": 1798034701457,
       "tag": "0020_reporting_views",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798035074755,
+      "tag": "0021_cash_sessions_and_expenses",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798035075630,
+      "tag": "0022_cash_triggers_and_summary_view",
+      "breakpoints": true
     }
   ]
 }
