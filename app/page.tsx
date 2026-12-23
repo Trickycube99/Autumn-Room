@@ -74,7 +74,17 @@ export default async function HomePage() {
 
       {user ? (
         <div className="flex flex-wrap gap-3">
-          <Button asChild>
+          {user.permissions.has("report.view") ? (
+            <Button asChild>
+              <Link href="/dashboard">Dashboard</Link>
+            </Button>
+          ) : null}
+          {user.permissions.has("report.view") ? (
+            <Button asChild variant="secondary">
+              <Link href="/reports">Reports</Link>
+            </Button>
+          ) : null}
+          <Button asChild variant={user.permissions.has("report.view") ? "secondary" : "default"}>
             <Link href="/orders">Orders queue</Link>
           </Button>
           {user.permissions.has("kds.operate") ? (
