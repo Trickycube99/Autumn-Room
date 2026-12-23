@@ -1,5 +1,27 @@
+import { execSync } from "child_process";
 import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs/config";
+import withSerwistInit from "@serwist/next";
+
+let revision = "wp18-shell-v1";
+try {
+  revision = execSync("git rev-parse HEAD", { stdio: ["ignore", "pipe", "ignore"] })
+    .toString()
+    .trim();
+} catch {
+  // Fallback revision when git metadata is unavailable
+}
+
+const withSerwist = withSerwistInit({
+  swSrc: "app/sw.ts",
+  swDest: "public/sw.js",
+  disable: process.env.NODE_ENV === "development",
+  additionalPrecacheEntries: [
+    { url: "/offline", revision },
+    { url: "/install", revision },
+  ],
+  exclude: [/\.map$/, /^manifest.*\.js$/],
+});
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -8,7 +30,7 @@ const nextConfig: NextConfig = {
 
 const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN?.trim();
 
-export default withSentryConfig(nextConfig, {
+export default withSentryConfig(withSerwist(nextConfig), {
   org: process.env.SENTRY_ORG,
   project: process.env.SENTRY_PROJECT,
   authToken: sentryAuthToken,
