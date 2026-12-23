@@ -1,8 +1,15 @@
-import { del, get, set } from "idb-keyval";
+import {
+  clearFormDraft,
+  DRAFT_MAX_AGE_MS,
+  isDraftExpired as sharedIsDraftExpired,
+  loadFormDraft,
+  saveFormDraft,
+  type StoredDraft,
+} from "./draft-store";
 import type { OrderChannel } from "./order-state";
 
 export const ORDER_DRAFT_STORAGE_KEY = "autumn-room-new-order-draft-v1";
-export const ORDER_DRAFT_MAX_AGE_MS = 24 * 60 * 60 * 1000; // 24 hours
+export const ORDER_DRAFT_MAX_AGE_MS = DRAFT_MAX_AGE_MS;
 
 export type DirectOrderSource = OrderChannel;
 
@@ -36,39 +43,29 @@ export interface NewOrderDraftData {
   settlementStatus?: "PENDING" | "SETTLED" | "DISPUTED";
 }
 
-export interface StoredOrderDraft {
-  version: 1;
-  savedAt: number;
-  data: NewOrderDraftData;
-}
+export type StoredOrderDraft = StoredDraft<NewOrderDraftData>;
 
 export function isDraftExpired(savedAt: number, now = Date.now()): boolean {
-  return now - savedAt > ORDER_DRAFT_MAX_AGE_MS;
+  return sharedIsDraftExpired(savedAt, now);
 }
 
-export async function saveOrderDraft(data: NewOrderDraftData, now = Date.now()): Promise<void> {
-  const payload: StoredOrderDraft = {
-    version: 1,
-    savedAt: now,
-    data,
-  };
-  await set(ORDER_DRAFT_STORAGE_KEY, payload);
+export async function saveOrderDraft(
+  data: NewOrderDraftData,
+  userId = "anonymous",
+  now = Date.now(),
+): Promise<void> {
+  await saveFormDraft("new-order", userId, data, now);
 }
 
-export async function loadOrderDraft(now = Date.now()): Promise<StoredOrderDraft | null> {
-  const raw = await get<StoredOrderDraft | undefined>(ORDER_DRAFT_STORAGE_KEY);
-  if (!raw || raw.version !== 1 || typeof raw.savedAt !== "number" || !raw.data) {
-    return null;
-  }
-  if (isDraftExpired(raw.savedAt, now)) {
-    await del(ORDER_DRAFT_STORAGE_KEY);
-    return null;
-  }
-  return raw;
+export async function loadOrderDraft(
+  userId = "anonymous",
+  now = Date.now(),
+): Promise<StoredOrderDraft | null> {
+  return loadFormDraft<NewOrderDraftData>("new-order", userId, now);
 }
 
-export async function clearOrderDraft(): Promise<void> {
-  await del(ORDER_DRAFT_STORAGE_KEY);
+export async function clearOrderDraft(userId = "anonymous"): Promise<void> {
+  await clearFormDraft("new-order", userId);
 }
 
 export function hasDraftContent(data: NewOrderDraftData): boolean {
