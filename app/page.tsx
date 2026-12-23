@@ -102,6 +102,13 @@ export default async function HomePage() {
               <Link href="/recipes">Recipes</Link>
             </Button>
           ) : null}
+          {user.permissions.has("purchase.manage") ||
+          user.permissions.has("purchase.receive") ||
+          user.permissions.has("inventory.view") ? (
+            <Button asChild variant="secondary">
+              <Link href="/purchasing">Purchasing</Link>
+            </Button>
+          ) : null}
           {user.permissions.has("customer.view_contact") ||
           user.permissions.has("customer.edit") ? (
             <Button asChild variant="secondary">
