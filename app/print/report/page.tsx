@@ -59,7 +59,7 @@ export default async function PrintReportPage({
           width="80mm"
           backHref="/reports"
           backLabel="Back to reports"
-          allowWidthSwitch={false}
+          showTillMeta={false}
         />
       </div>
       <header className="border-b border-black pb-3">

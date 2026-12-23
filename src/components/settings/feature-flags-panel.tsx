@@ -38,9 +38,7 @@ export function FeatureFlagsPanel({
       }
       setFlags((prev) => prev.map((item) => (item.key === json.flag!.key ? json.flag! : item)));
       setReason("");
-      setNotice(
-        `${json.flag.key} set to ${json.flag.enabled ? "true" : "false"} (audited).`,
-      );
+      setNotice(`${json.flag.key} set to ${json.flag.enabled ? "true" : "false"} (audited).`);
     } catch {
       setError("Network error while updating feature flag.");
     } finally {
@@ -128,11 +126,7 @@ export function FeatureFlagsPanel({
               disabled={!isOwner || busyKey === flag.key}
               onClick={() => void toggleFlag(flag)}
             >
-              {busyKey === flag.key
-                ? "Updating..."
-                : flag.enabled
-                  ? "Disable flag"
-                  : "Enable flag"}
+              {busyKey === flag.key ? "Updating..." : flag.enabled ? "Disable flag" : "Enable flag"}
             </Button>
           </section>
         ))}

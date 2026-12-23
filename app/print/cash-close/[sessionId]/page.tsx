@@ -37,7 +37,7 @@ export default async function PrintCashClosePage({
           width="80mm"
           backHref={`/reports/cash?sessionId=${s.id}`}
           backLabel="Back to daily close"
-          allowWidthSwitch={false}
+          showTillMeta={false}
         />
       </div>
       <header className="border-b border-black pb-2">

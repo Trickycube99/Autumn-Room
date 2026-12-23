@@ -6,7 +6,12 @@ import type { ReceiptPaperWidth } from "@/lib/print";
 import { assertCanManageSetting, assertCanViewSettings } from "@/server/auth/policies";
 import type { AuthenticatedUser } from "@/server/auth/session";
 import type { Database } from "@/server/db";
-import { businessSettings, categories, orderTargets, tillPrinterSettings } from "@/server/db/schema";
+import {
+  businessSettings,
+  categories,
+  orderTargets,
+  tillPrinterSettings,
+} from "@/server/db/schema";
 import { writeAudit } from "./audit";
 
 export const DEFAULT_TILL_NAME = "Main";

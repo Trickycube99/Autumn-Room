@@ -40,10 +40,7 @@ export function PrintControls({
           <Link href={backHref}>{backLabel}</Link>
         </Button>
         {showTillMeta ? (
-          <span
-            className="text-xs text-muted-foreground"
-            data-testid="print-till-meta"
-          >
+          <span className="text-xs text-muted-foreground" data-testid="print-till-meta">
             Till: <strong className="text-foreground">{tillName ?? "Main"}</strong> &middot;{" "}
             <strong className="text-foreground">{width}</strong>
             {printerLabel ? ` · ${printerLabel}` : ""}

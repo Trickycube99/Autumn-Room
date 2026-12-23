@@ -2,12 +2,12 @@ import { config } from "dotenv";
 import path from "path";
 import { randomUUID } from "crypto";
 import { expect, test } from "@playwright/test";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { createClient } from "@supabase/supabase-js";
 import { DEFAULT_ROLE_PERMISSIONS } from "@/lib/permissions";
 import type { AuthenticatedUser } from "@/server/auth/session";
 import { closeDatabase, getDb } from "@/server/db";
-import { users } from "@/server/db/schema";
+import { tillPrinterSettings, users } from "@/server/db/schema";
 import { DEFAULT_BUSINESS_ID, seedIdentity } from "@/server/db/seed-identity";
 import { recordPayment } from "@/server/services/billing";
 import { createCategory, createProduct } from "@/server/services/menu";
@@ -31,9 +31,11 @@ function getAdminClient() {
 test.describe("WP-11 receipts, kitchen tickets, test page, and RBAC", () => {
   const testPassword = `TestPass!${randomUUID().slice(0, 8)}`;
   const createdAuthIds: string[] = [];
+  let managerEmail = "";
   let cashierEmail = "";
   let kitchenEmail = "";
   let dispatchEmail = "";
+  let tillName = "";
   let unpaidOrderId = "";
   let paidOrderId = "";
   let paidInvoiceNumber = "";
@@ -46,7 +48,10 @@ test.describe("WP-11 receipts, kitchen tickets, test page, and RBAC", () => {
     const admin = getAdminClient();
     const tag = `${testInfo.project.name}-${randomUUID().slice(0, 5)}`.toUpperCase();
 
-    async function provision(label: string, roleKey: "owner" | "cashier" | "kitchen" | "dispatch") {
+    async function provision(
+      label: string,
+      roleKey: "owner" | "manager" | "cashier" | "kitchen" | "dispatch",
+    ) {
       const email = `wp11-${label}-${tag.toLowerCase()}@autumnroom.local`;
       const { data, error } = await admin.auth.admin.createUser({
         email,
@@ -83,10 +88,12 @@ test.describe("WP-11 receipts, kitchen tickets, test page, and RBAC", () => {
     }
 
     const ownerUser = await provision("owner", "owner");
+    managerEmail = (await provision("manager", "manager")).email;
     const cashierUser = await provision("cashier", "cashier");
     cashierEmail = cashierUser.email;
     kitchenEmail = (await provision("kitchen", "kitchen")).email;
     dispatchEmail = (await provision("dispatch", "dispatch")).email;
+    tillName = `WP11-${tag}`;
 
     const taxCat = await createTaxCategory(db, ownerUser.actor, {
       code: `WP11E2E_${tag.replaceAll("-", "_")}`,
@@ -157,6 +164,14 @@ test.describe("WP-11 receipts, kitchen tickets, test page, and RBAC", () => {
   test.afterAll(async () => {
     const db = getDb();
     const admin = getAdminClient();
+    await db
+      .delete(tillPrinterSettings)
+      .where(
+        and(
+          eq(tillPrinterSettings.businessId, DEFAULT_BUSINESS_ID),
+          eq(tillPrinterSettings.tillName, tillName),
+        ),
+      );
     for (const id of createdAuthIds) {
       await db
         .update(users)
@@ -175,22 +190,52 @@ test.describe("WP-11 receipts, kitchen tickets, test page, and RBAC", () => {
     await expect(page.getByRole("link", { name: "Orders queue" })).toBeVisible();
   }
 
-  test("renders 58mm and 80mm receipts (screenshots), unpaid vs paid invoice, and /print/test", async ({
+  test("uses DB till printer setting for 58mm and 80mm receipts (screenshots), unpaid vs paid invoice, and /print/test", async ({
     page,
   }, testInfo) => {
+    // Manager configures till to 58mm in DB (replaces WP-11 temporary ?width=58)
+    await signIn(page, managerEmail);
+    const set58 = await page.request.put("/api/settings/printers", {
+      data: {
+        tillName,
+        paperWidth: "58mm",
+        printerLabel: "WP-11 Narrow Test",
+        kitchenTicketEnabled: true,
+      },
+    });
+    expect(set58.status()).toBe(200);
+
+    // Cashier prints unpaid receipt using the saved 58mm till setting
+    await page.context().clearCookies();
     await signIn(page, cashierEmail);
 
-    // Unpaid receipt at 58mm
-    await page.goto(`/print/receipt/${unpaidOrderId}?width=58`);
+    await page.goto(`/print/receipt/${unpaidOrderId}?till=${encodeURIComponent(tillName)}`);
     const r58 = page.getByTestId("printable-receipt");
     await expect(r58).toHaveAttribute("data-paper-width", "58mm");
+    await expect(page.getByTestId("print-till-meta")).toContainText(tillName);
     await expect(page.getByTestId("receipt-payment-state")).toHaveText("UNPAID");
     await expect(page.getByTestId("receipt-invoice-number")).toHaveCount(0);
     await expect(page.getByTestId("receipt-total")).toHaveText("₹315.00");
     await r58.screenshot({ path: testInfo.outputPath("receipt-58mm.png") });
 
-    // Paid receipt at 80mm
-    await page.goto(`/print/receipt/${paidOrderId}?width=80`);
+    // Manager changes the same till setting to 80mm in DB (replaces WP-11 temporary ?width=80)
+    await page.context().clearCookies();
+    await signIn(page, managerEmail);
+    const set80 = await page.request.put("/api/settings/printers", {
+      data: {
+        tillName,
+        paperWidth: "80mm",
+        printerLabel: "WP-11 Wide Test",
+        kitchenTicketEnabled: true,
+      },
+    });
+    expect(set80.status()).toBe(200);
+
+    // Cashier reprints paid receipt and confirms width updated to 80mm
+    await page.context().clearCookies();
+    await signIn(page, cashierEmail);
+
+    await page.goto(`/print/receipt/${paidOrderId}?till=${encodeURIComponent(tillName)}`);
     const r80 = page.getByTestId("printable-receipt");
     await expect(r80).toHaveAttribute("data-paper-width", "80mm");
     await expect(page.getByTestId("receipt-payment-state")).toHaveText("PAID");
