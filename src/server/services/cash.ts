@@ -8,12 +8,7 @@ import { toIstDateString } from "@/lib/ist";
 import { AppError, AuthError } from "@/server/auth/errors";
 import { requirePermission, type AuthenticatedUser } from "@/server/auth/session";
 import type { Database, DbTransaction } from "@/server/db";
-import {
-  businessSettings,
-  cashMovements,
-  cashSessions,
-  expenses,
-} from "@/server/db/schema";
+import { businessSettings, cashMovements, cashSessions, expenses } from "@/server/db/schema";
 import { writeAudit } from "./audit";
 
 type Executor = Database | DbTransaction;
@@ -600,8 +595,8 @@ export async function getCashReconciliationReport(
 
   const { sessions, paidOutLimitPaise } = await listCashSessions(db, actor);
   const selectedSession = sessionId
-    ? sessions.find((s) => s.id === sessionId) ?? null
-    : sessions[0] ?? null;
+    ? (sessions.find((s) => s.id === sessionId) ?? null)
+    : (sessions[0] ?? null);
 
   const movements: SerializedCashMovement[] = selectedSession
     ? (

@@ -203,10 +203,7 @@ export const businessSettings = pgTable(
       "business_settings_manager_refund_limit_check",
       sql`${table.managerRefundLimitPaise} >= 0`,
     ),
-    check(
-      "business_settings_cash_paid_out_limit_check",
-      sql`${table.cashPaidOutLimitPaise} >= 0`,
-    ),
+    check("business_settings_cash_paid_out_limit_check", sql`${table.cashPaidOutLimitPaise} >= 0`),
     check(
       "business_settings_max_discount_percent_check",
       sql`${table.maxDiscountPercent} >= 0 AND ${table.maxDiscountPercent} <= 100`,
@@ -882,7 +879,10 @@ export const cashMovements = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
-    check("cash_movements_kind_check", sql`${table.kind} IN ('SALE','REFUND','PAID_OUT','OPENING')`),
+    check(
+      "cash_movements_kind_check",
+      sql`${table.kind} IN ('SALE','REFUND','PAID_OUT','OPENING')`,
+    ),
     index("cash_movements_session_idx").on(table.cashSessionId, table.createdAt),
   ],
 );

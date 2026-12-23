@@ -12,6 +12,7 @@ import { DEFAULT_BUSINESS_ID, seedIdentity } from "@/server/db/seed-identity";
 import { createCategory, createProduct } from "@/server/services/menu";
 import { createOrder } from "@/server/services/orders";
 import { addTaxRate, createTaxCategory } from "@/server/services/settings";
+import { openCashSession } from "@/server/services/cash";
 
 config({ path: path.resolve(process.cwd(), ".env.local") });
 config();
@@ -124,6 +125,13 @@ test.describe("WP-10 billing, split payments, refunds, and RBAC", () => {
     );
     orderId = ord.id;
     orderNumber = ord.orderNumber;
+
+    // WP-15: Ensure an open cash session exists on till "Main" for CASH payment tests.
+    try {
+      await openCashSession(db, ownerUser.actor, { tillName: "Main", openingCashPaise: 100000n });
+    } catch (err) {
+      if ((err as { code?: string })?.code !== "CASH_SESSION_ALREADY_OPEN") throw err;
+    }
   });
 
   test.afterAll(async () => {

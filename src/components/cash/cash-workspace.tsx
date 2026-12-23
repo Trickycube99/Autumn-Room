@@ -239,19 +239,28 @@ export function CashWorkspace({
       </header>
 
       {error ? (
-        <div role="alert" className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-900">
+        <div
+          role="alert"
+          className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-900"
+        >
           {error}
         </div>
       ) : null}
       {notice ? (
-        <div role="status" className="rounded border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900">
+        <div
+          role="status"
+          className="rounded border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900"
+        >
           {notice}
         </div>
       ) : null}
 
       {!activeSession ? (
         canSession ? (
-          <form onSubmit={handleOpen} className="space-y-3 rounded-md border border-border bg-card p-4">
+          <form
+            onSubmit={handleOpen}
+            className="space-y-3 rounded-md border border-border bg-card p-4"
+          >
             <h2 className="text-sm font-semibold">Open cash session</h2>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="flex flex-col gap-1 text-xs font-medium">
@@ -312,7 +321,11 @@ export function CashWorkspace({
             </div>
             <div className="rounded bg-primary/10 p-2">
               Expected:{" "}
-              <strong>{formatInr(BigInt(activeSession.liveExpectedClosingPaise ?? activeSession.openingCashPaise))}</strong>
+              <strong>
+                {formatInr(
+                  BigInt(activeSession.liveExpectedClosingPaise ?? activeSession.openingCashPaise),
+                )}
+              </strong>
             </div>
           </div>
 
@@ -432,7 +445,9 @@ export function CashWorkspace({
                     <strong>{ex.category}</strong> · {ex.paymentMethod}
                     {ex.vendor ? ` · ${ex.vendor}` : ""} ({ex.expenseDate})
                   </span>
-                  <span className="font-mono font-semibold">{formatInr(BigInt(ex.amountPaise))}</span>
+                  <span className="font-mono font-semibold">
+                    {formatInr(BigInt(ex.amountPaise))}
+                  </span>
                 </li>
               ))}
             </ul>

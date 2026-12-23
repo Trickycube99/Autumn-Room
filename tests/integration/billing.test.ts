@@ -31,6 +31,7 @@ import {
 import { createCategory, createProduct } from "@/server/services/menu";
 import { createOrder } from "@/server/services/orders";
 import { addTaxRate, createTaxCategory } from "@/server/services/settings";
+import { openCashSession } from "@/server/services/cash";
 
 config({ path: path.resolve(process.cwd(), ".env.local") });
 config();
@@ -119,6 +120,13 @@ describe("WP-10 billing: payments, refunds, discounts, invoices, and triggers", 
       isAvailable: true,
     });
     productId = prod.id;
+
+    // WP-15: CASH payments require an open cash session on till "Main".
+    try {
+      await openCashSession(db, cashier, { tillName: "Main", openingCashPaise: 100000n });
+    } catch (err) {
+      if ((err as { code?: string })?.code !== "CASH_SESSION_ALREADY_OPEN") throw err;
+    }
   });
 
   afterAll(async () => {
@@ -177,7 +185,7 @@ describe("WP-10 billing: payments, refunds, discounts, invoices, and triggers", 
     expect(p1.body.paymentState).toBe("PARTIAL");
     expect(p1.body.amountPaidPaise).toBe("50000");
     expect(p1.body.invoice).toBeNull();
-    expect(p1.body.payment.cashSessionId).toBeNull(); // DEC-26
+    expect(p1.body.payment.cashSessionId).not.toBeNull(); // WP-15 resolved DEC-26
 
     // Replaying same Idempotency-Key returns original payment (one row only)
     const p1Replay = await recordPayment(

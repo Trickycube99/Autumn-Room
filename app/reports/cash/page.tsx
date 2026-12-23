@@ -68,29 +68,35 @@ export default async function CashReportPage({
         <>
           <section className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6 text-xs">
             <div className="rounded border border-border bg-card p-3">
-              Opening<br />
+              Opening
+              <br />
               <strong className="text-base">{formatInr(BigInt(s.openingCashPaise))}</strong>
             </div>
             <div className="rounded border border-border bg-card p-3">
-              Cash sales<br />
+              Cash sales
+              <br />
               <strong className="text-base">{formatInr(BigInt(s.cashSalesPaise ?? "0"))}</strong>
             </div>
             <div className="rounded border border-border bg-card p-3">
-              Cash refunds<br />
+              Cash refunds
+              <br />
               <strong className="text-base">{formatInr(BigInt(s.cashRefundsPaise ?? "0"))}</strong>
             </div>
             <div className="rounded border border-border bg-card p-3">
-              Paid-outs<br />
+              Paid-outs
+              <br />
               <strong className="text-base">{formatInr(BigInt(s.paidOutsPaise ?? "0"))}</strong>
             </div>
             <div className="rounded border border-border bg-card p-3">
-              Expected<br />
+              Expected
+              <br />
               <strong className="text-base">
                 {formatInr(BigInt(s.expectedClosingPaise ?? s.liveExpectedClosingPaise ?? "0"))}
               </strong>
             </div>
             <div className="rounded border border-border bg-card p-3">
-              Variance<br />
+              Variance
+              <br />
               <strong className="text-base">
                 {s.variancePaise !== null ? formatInr(BigInt(s.variancePaise)) : "OPEN"}
               </strong>
@@ -98,9 +104,7 @@ export default async function CashReportPage({
           </section>
 
           <section className="rounded-md border border-border bg-card p-4">
-            <h2 className="mb-2 text-sm font-semibold">
-              Movements ({report.movements.length})
-            </h2>
+            <h2 className="mb-2 text-sm font-semibold">Movements ({report.movements.length})</h2>
             {s.varianceReason ? (
               <p className="mb-2 text-xs text-muted-foreground">
                 Variance reason: <strong>{s.varianceReason}</strong>
