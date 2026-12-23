@@ -27,7 +27,8 @@ $container = docker ps --format "{{.Names}}" | Where-Object { $_ -like "supabase
 $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
 $backupFile = "backups/autumn-room-$timestamp.sql"
 New-Item -ItemType Directory -Force -Path "backups" | Out-Null
-docker exec $container pg_dump -U postgres -d postgres --schema=public --schema=drizzle --clean --if-exists --no-owner --no-privileges | Set-Content -Path $backupFile -Encoding utf8
+docker exec $container pg_dump -U postgres -d postgres --schema=public --schema=drizzle --extension=btree_gist --no-owner --no-privileges --file="/tmp/ar_backup.sql"
+docker cp "${container}:/tmp/ar_backup.sql" $backupFile
 ```
 
 ### Staging / Production (Direct Connection String)

@@ -353,9 +353,9 @@ export function MenuWorkspace({
       return;
     }
     setGroupName("");
+    await refreshMenu();
     if (body.modifierGroup?.id) setModGroupId(body.modifierGroup.id);
     setGroupFeedback({ kind: "success", message: "Modifier group created." });
-    await refreshMenu();
   }
 
   async function handleCreateModifier(e: FormEvent) {

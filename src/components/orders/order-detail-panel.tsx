@@ -477,7 +477,7 @@ export function OrderDetailPanel({
         open={reauthPending !== null}
         title="Confirm identity for post-prep cancellation"
         onClose={() => setReauthPending(null)}
-        onVerified={() => {
+        onConfirmed={() => {
           const retry = reauthPending;
           setReauthPending(null);
           if (retry) {

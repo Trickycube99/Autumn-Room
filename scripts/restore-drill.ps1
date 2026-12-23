@@ -15,7 +15,7 @@ $dumpFile = Join-Path $BackupDir "autumn-room-drill-$timestamp.sql"
 $tempDb = "autumn_room_restore_drill"
 
 Write-Output "[1/5] Taking pg_dump backup from $container ..."
-docker exec $container pg_dump -U postgres -d postgres --schema=public --schema=drizzle --no-owner --no-privileges --file="/tmp/ar_drill.sql"
+docker exec $container pg_dump -U postgres -d postgres --schema=public --schema=drizzle --extension=btree_gist --no-owner --no-privileges --file="/tmp/ar_drill.sql"
 if ($LASTEXITCODE -ne 0) { throw "pg_dump failed" }
 docker cp "${container}:/tmp/ar_drill.sql" $dumpFile
 if ($LASTEXITCODE -ne 0) { throw "docker cp out failed" }
@@ -37,8 +37,12 @@ SELECT
 Write-Output "SOURCE_COUNTS=$sourceCounts"
 
 Write-Output "[3/5] Recreating temporary restore database '$tempDb' ..."
-docker exec $container psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS $tempDb; CREATE DATABASE $tempDb;"
+docker exec $container psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS $tempDb;" -c "CREATE DATABASE $tempDb;"
 if ($LASTEXITCODE -ne 0) { throw "Failed to create $tempDb" }
+docker exec $container psql -U postgres -d $tempDb -v ON_ERROR_STOP=1 -c "CREATE SCHEMA IF NOT EXISTS extensions; CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions; DROP SCHEMA IF EXISTS public CASCADE;" > $null
+if ($LASTEXITCODE -ne 0) { throw "Failed to enable extensions in $tempDb" }
+# Create Supabase role stubs only if missing (needed for service_role RLS policy in dump)
+docker exec $container psql -U postgres -d $tempDb -v ON_ERROR_STOP=1 -c "DO `$`$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN CREATE ROLE service_role; END IF; END `$`$;" > $null
 
 $restoreStopwatch = [System.Diagnostics.Stopwatch]::StartNew()
 try {

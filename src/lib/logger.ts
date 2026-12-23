@@ -41,8 +41,7 @@ const INLINE_PHONE_RE = /(?:\+91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}|\+[1-9]\d{7,14}/g;
 const INLINE_BEARER_RE = /Bearer\s+[A-Za-z0-9._~+/=-]+/gi;
 const INLINE_JWT_RE = /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g;
 const INLINE_SECRET_RE = /\b(?:sb_secret_|sbp_|sk-)[A-Za-z0-9_-]{6,}\b/g;
-const INLINE_ADDRESS_RE =
-  /(?:delivery\s+)?address\s*[:=]\s*[^;\n|]+/gi;
+const INLINE_ADDRESS_RE = /(?:delivery\s+)?address\s*[:=]\s*[^;\n|]+/gi;
 
 export function redactLogData(value: unknown): unknown {
   if (value === null || value === undefined) return value;

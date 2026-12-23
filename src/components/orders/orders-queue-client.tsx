@@ -217,40 +217,61 @@ export function OrdersQueueClient({
       }, 150);
     };
 
-    const channel = supabase
-      .channel(`orders-queue-${data.businessId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "orders",
-          filter: `business_id=eq.${data.businessId}`,
-        },
-        (payload) => {
-          const newId =
-            payload.new && typeof payload.new === "object" && "id" in payload.new
-              ? String((payload.new as { id?: unknown }).id ?? "")
-              : undefined;
-          scheduleRefetch(newId || undefined);
-        },
-      )
-      .subscribe((status) => {
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+
+    void (async () => {
+      try {
+        // Authenticate Realtime socket with the user's Supabase JWT so RLS
+        // `orders_select_own_business` permits events for this business only (WP-19).
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
         if (disposed) return;
-        if (status === "SUBSCRIBED") {
-          clearTimeout(fallbackTimer);
-          setConnectionMode("LIVE");
-        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-          clearTimeout(fallbackTimer);
-          setConnectionMode("POLLING");
+        if (session?.access_token) {
+          await supabase.realtime.setAuth(session.access_token);
         }
-      });
+      } catch {
+        // Continue; polling fallback remains active if Realtime cannot authenticate
+      }
+      if (disposed) return;
+
+      channel = supabase
+        .channel(`orders-queue-${data.businessId}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "orders",
+            filter: `business_id=eq.${data.businessId}`,
+          },
+          (payload) => {
+            const newId =
+              payload.new && typeof payload.new === "object" && "id" in payload.new
+                ? String((payload.new as { id?: unknown }).id ?? "")
+                : undefined;
+            scheduleRefetch(newId || undefined);
+          },
+        )
+        .subscribe((status) => {
+          if (disposed) return;
+          if (status === "SUBSCRIBED") {
+            clearTimeout(fallbackTimer);
+            setConnectionMode("LIVE");
+          } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+            clearTimeout(fallbackTimer);
+            setConnectionMode("POLLING");
+          }
+        });
+    })();
 
     return () => {
       disposed = true;
       clearTimeout(fallbackTimer);
       if (refetchTimerRef.current) clearTimeout(refetchTimerRef.current);
-      void supabase.removeChannel(channel);
+      if (channel) {
+        void supabase.removeChannel(channel);
+      }
     };
   }, [data.businessId, fetchOrders, fetchOrderDetail]);
 

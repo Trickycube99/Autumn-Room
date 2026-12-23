@@ -641,7 +641,7 @@ export function OrderBillingPanel({
         open={reauthOpen}
         title="Confirm identity to issue refund"
         onClose={() => setReauthOpen(false)}
-        onVerified={() => {
+        onConfirmed={() => {
           setReauthOpen(false);
           void handleIssueRefund();
         }}

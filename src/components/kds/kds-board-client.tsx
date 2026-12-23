@@ -189,39 +189,60 @@ export function KdsBoardClient({ initialData }: { initialData: KdsTicketsRespons
       }
     }, 3500);
 
-    const channel = supabase
-      .channel(`kds-tickets-${data.businessId}-${reconnectToken}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "orders",
-          filter: `business_id=eq.${data.businessId}`,
-        },
-        () => {
-          if (refetchTimerRef.current) clearTimeout(refetchTimerRef.current);
-          refetchTimerRef.current = setTimeout(() => {
-            if (!disposed) void fetchTickets();
-          }, 120);
-        },
-      )
-      .subscribe((status) => {
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+
+    void (async () => {
+      try {
+        // Authenticate Realtime socket with the user's Supabase JWT so RLS
+        // `orders_select_own_business` permits events for this business only (WP-19).
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
         if (disposed) return;
-        if (status === "SUBSCRIBED") {
-          clearTimeout(fallbackTimer);
-          setConnectionState("LIVE");
-        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-          clearTimeout(fallbackTimer);
-          setConnectionState((prev) => (prev === "DISCONNECTED" ? "DISCONNECTED" : "POLLING"));
+        if (session?.access_token) {
+          await supabase.realtime.setAuth(session.access_token);
         }
-      });
+      } catch {
+        // Continue; polling fallback remains active if Realtime cannot authenticate
+      }
+      if (disposed) return;
+
+      channel = supabase
+        .channel(`kds-tickets-${data.businessId}-${reconnectToken}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "orders",
+            filter: `business_id=eq.${data.businessId}`,
+          },
+          () => {
+            if (refetchTimerRef.current) clearTimeout(refetchTimerRef.current);
+            refetchTimerRef.current = setTimeout(() => {
+              if (!disposed) void fetchTickets();
+            }, 120);
+          },
+        )
+        .subscribe((status) => {
+          if (disposed) return;
+          if (status === "SUBSCRIBED") {
+            clearTimeout(fallbackTimer);
+            setConnectionState("LIVE");
+          } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+            clearTimeout(fallbackTimer);
+            setConnectionState((prev) => (prev === "DISCONNECTED" ? "DISCONNECTED" : "POLLING"));
+          }
+        });
+    })();
 
     return () => {
       disposed = true;
       clearTimeout(fallbackTimer);
       if (refetchTimerRef.current) clearTimeout(refetchTimerRef.current);
-      void supabase.removeChannel(channel);
+      if (channel) {
+        void supabase.removeChannel(channel);
+      }
     };
   }, [data.businessId, reconnectToken, fetchTickets]);
 

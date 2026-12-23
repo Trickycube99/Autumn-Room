@@ -472,7 +472,7 @@ export function StaffWorkspace({
         open={reauthRetry !== null}
         title="Confirm identity to change role permissions"
         onClose={() => setReauthRetry(null)}
-        onVerified={() => {
+        onConfirmed={() => {
           const retry = reauthRetry;
           setReauthRetry(null);
           if (retry) {
