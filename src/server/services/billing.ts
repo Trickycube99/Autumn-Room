@@ -24,6 +24,7 @@ import {
   users,
 } from "@/server/db/schema";
 import { writeAudit } from "./audit";
+import { recordCashMovementInTx, requireOpenCashSessionInTx } from "./cash";
 import { runIdempotent } from "./idempotency";
 import { editOrder, type SerializedOrderSummary } from "./orders";
 
@@ -529,6 +530,12 @@ export async function recordPayment(
         );
       }
 
+      let cashSessionId: string | null = null;
+      if (input.method === "CASH") {
+        const openSession = await requireOpenCashSessionInTx(tx, actor.businessId);
+        cashSessionId = openSession.id;
+      }
+
       const [created] = await tx
         .insert(payments)
         .values({
@@ -538,14 +545,24 @@ export async function recordPayment(
           amountPaise: input.amountPaise,
           reference: input.reference?.trim() || null,
           idempotencyKey,
-          // DEC-26: cash_session_id stays null until WP-15 adds cash_sessions.
-          cashSessionId: null,
+          cashSessionId,
           recordedBy: actor.id,
         })
         .returning();
 
       if (!created) {
         throw new AppError(500, "PAYMENT_CREATE_FAILED", "Could not record payment.");
+      }
+
+      if (cashSessionId) {
+        await recordCashMovementInTx(tx, {
+          cashSessionId,
+          kind: "SALE",
+          amountPaise: input.amountPaise,
+          referenceId: created.id,
+          reason: `Cash sale (${orderRow.orderNumber})`,
+          recordedBy: actor.id,
+        });
       }
 
       const { amountPaidPaise, paymentState } = await recalculateOrderPaymentState(
@@ -725,6 +742,12 @@ export async function issueRefund(
         }
       }
 
+      let cashSessionId: string | null = null;
+      if (input.method === "CASH") {
+        const openSession = await requireOpenCashSessionInTx(tx, actor.businessId);
+        cashSessionId = openSession.id;
+      }
+
       const [created] = await tx
         .insert(refunds)
         .values({
@@ -735,8 +758,7 @@ export async function issueRefund(
           method: input.method,
           reason: trimmedReason,
           approvedBy,
-          // DEC-26: cash_session_id stays null until WP-15 adds cash_sessions.
-          cashSessionId: null,
+          cashSessionId,
           issuedBy: actor.id,
           idempotencyKey,
         })
@@ -744,6 +766,17 @@ export async function issueRefund(
 
       if (!created) {
         throw new AppError(500, "REFUND_CREATE_FAILED", "Could not issue refund.");
+      }
+
+      if (cashSessionId) {
+        await recordCashMovementInTx(tx, {
+          cashSessionId,
+          kind: "REFUND",
+          amountPaise: -input.amountPaise,
+          referenceId: created.id,
+          reason: trimmedReason,
+          recordedBy: actor.id,
+        });
       }
 
       const { amountPaidPaise, paymentState } = await recalculateOrderPaymentState(
