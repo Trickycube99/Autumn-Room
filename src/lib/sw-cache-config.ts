@@ -15,7 +15,8 @@ export const SW_EXCLUDED_PATTERNS: readonly SwExclusionPattern[] = [
   {
     name: "api_routes",
     pattern: /^\/api(\/|$)/i,
-    reason: "All /api routes serve live mutations, auth state, or business data and must never be cached.",
+    reason:
+      "All /api routes serve live mutations, auth state, or business data and must never be cached.",
   },
   {
     name: "orders",
@@ -25,37 +26,44 @@ export const SW_EXCLUDED_PATTERNS: readonly SwExclusionPattern[] = [
   {
     name: "payments_and_refunds",
     pattern: /^\/(payments|refunds)(\/|$)/i,
-    reason: "Payment and refund ledger routes represent financial events and must never be served stale.",
+    reason:
+      "Payment and refund ledger routes represent financial events and must never be served stale.",
   },
   {
     name: "invoices_and_print",
     pattern: /^\/(invoices|print)(\/|$)/i,
-    reason: "Invoices and printable receipts/tickets carry tax snapshots, payment data, and customer contact details.",
+    reason:
+      "Invoices and printable receipts/tickets carry tax snapshots, payment data, and customer contact details.",
   },
   {
     name: "cash_and_expenses",
     pattern: /^\/(cash|expenses)(\/|$)/i,
-    reason: "Cash drawer sessions, movements, and variance records must always come live from the server.",
+    reason:
+      "Cash drawer sessions, movements, and variance records must always come live from the server.",
   },
   {
     name: "reports_and_dashboard",
     pattern: /^\/(reports|dashboard|exports)(\/|$)/i,
-    reason: "Reports, KPI dashboards, and CSV exports expose financial metrics and must never persist in SW cache.",
+    reason:
+      "Reports, KPI dashboards, and CSV exports expose financial metrics and must never persist in SW cache.",
   },
   {
     name: "customers",
     pattern: /^\/customers(\/|$)/i,
-    reason: "Customer pages contain PII (phone, address) subject to server-side masking and retention (D7).",
+    reason:
+      "Customer pages contain PII (phone, address) subject to server-side masking and retention (D7).",
   },
   {
     name: "kds_and_dispatch",
     pattern: /^\/(kds|dispatch)(\/|$)/i,
-    reason: "Kitchen display and dispatch views rely on live status and must never show cached HTML/data.",
+    reason:
+      "Kitchen display and dispatch views rely on live status and must never show cached HTML/data.",
   },
   {
     name: "supabase_endpoints",
     pattern: /(127\.0\.0\.1:54321|localhost:54321|\.supabase\.co)/i,
-    reason: "Supabase Auth, REST, and Realtime traffic carries tokens and live data and must bypass SW cache.",
+    reason:
+      "Supabase Auth, REST, and Realtime traffic carries tokens and live data and must bypass SW cache.",
   },
   {
     name: "health_check",

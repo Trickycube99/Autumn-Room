@@ -4,11 +4,7 @@ export const DRAFT_MAX_AGE_MS = 24 * 60 * 60 * 1000; // 24 hours
 export const DRAFT_SAVE_INTERVAL_MS = 3_000; // 3 seconds
 
 export type DraftFormName =
-  | "new-order"
-  | "customer-create"
-  | "product-editor"
-  | "settings-workspace"
-  | "staff-user-create";
+  "new-order" | "customer-create" | "product-editor" | "settings-workspace" | "staff-user-create";
 
 export interface StoredDraft<T> {
   version: 1;

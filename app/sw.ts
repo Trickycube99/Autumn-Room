@@ -11,6 +11,22 @@ declare global {
 
 declare const self: ServiceWorkerGlobalScope;
 
+// Bypass the SW fetch handler completely for API & Supabase data calls so
+// Chromium goes straight to the network (never touches tokens or API payloads,
+// never interferes with network tooling or mocks). Excluded document routes
+// still use NetworkOnly below so offline navigation shows the static /offline shell.
+self.addEventListener("fetch", (event) => {
+  const url = new URL(event.request.url);
+  const isApiOrSupabase =
+    url.pathname.startsWith("/api/") ||
+    url.pathname === "/api" ||
+    url.pathname.startsWith("/health") ||
+    /(127\.0\.0\.1:54321|localhost:54321|\.supabase\.co)/i.test(url.href);
+  if (isApiOrSupabase) {
+    event.stopImmediatePropagation();
+  }
+});
+
 // 1. Strict NetworkOnly rules for ALL excluded business/PII/API routes FIRST.
 const exclusionRules: RuntimeCaching[] = SW_EXCLUDED_PATTERNS.map((rule) => ({
   matcher: ({ url }) => rule.pattern.test(url.pathname) || rule.pattern.test(url.href),

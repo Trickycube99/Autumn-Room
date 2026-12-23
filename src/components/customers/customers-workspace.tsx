@@ -80,7 +80,8 @@ export function CustomersWorkspace({
     userId,
     disabled: !canEditCustomer,
     currentData: { name, phone, notes },
-    hasContent: (d) => d.name.trim().length > 0 || d.phone.trim().length > 0 || d.notes.trim().length > 0,
+    hasContent: (d) =>
+      d.name.trim().length > 0 || d.phone.trim().length > 0 || d.notes.trim().length > 0,
     onRestore: (d) => {
       setName(d.name);
       setPhone(d.phone);

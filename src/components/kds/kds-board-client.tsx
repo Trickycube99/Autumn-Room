@@ -100,45 +100,48 @@ export function KdsBoardClient({ initialData }: { initialData: KdsTicketsRespons
     return () => document.removeEventListener("fullscreenchange", onChange);
   }, []);
 
-  const fetchTickets = useCallback(async (isManualReconnect = false) => {
-    if (typeof navigator !== "undefined" && !navigator.onLine) {
-      setConnectionState("DISCONNECTED");
-      reportOffline();
-      return;
-    }
-
-    try {
-      const response = await fetch("/api/kds/tickets", { cache: "no-store" });
-      if (!response.ok) {
-        if (response.status >= 500 || response.status === 0) {
-          setConnectionState("DISCONNECTED");
-          reportOffline();
-        }
+  const fetchTickets = useCallback(
+    async (isManualReconnect = false) => {
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        setConnectionState("DISCONNECTED");
+        reportOffline();
         return;
       }
-      const payload = (await response.json()) as KdsTicketsResponseDTO;
-      const incomingIds = new Set(payload.tickets.map((t) => t.id));
-      const arrived = payload.tickets.filter((t) => !seenIdsRef.current.has(t.id));
-      if (arrived.length > 0) {
-        setNewOrderNotice(
-          `${arrived.length} new order${arrived.length === 1 ? "" : "s"}: ${arrived.map((t) => t.orderNumber).join(", ")}`,
-        );
-        if (soundEnabledRef.current) {
-          playNewOrderChime();
+
+      try {
+        const response = await fetch("/api/kds/tickets", { cache: "no-store" });
+        if (!response.ok) {
+          if (response.status >= 500 || response.status === 0) {
+            setConnectionState("DISCONNECTED");
+            reportOffline();
+          }
+          return;
         }
+        const payload = (await response.json()) as KdsTicketsResponseDTO;
+        const incomingIds = new Set(payload.tickets.map((t) => t.id));
+        const arrived = payload.tickets.filter((t) => !seenIdsRef.current.has(t.id));
+        if (arrived.length > 0) {
+          setNewOrderNotice(
+            `${arrived.length} new order${arrived.length === 1 ? "" : "s"}: ${arrived.map((t) => t.orderNumber).join(", ")}`,
+          );
+          if (soundEnabledRef.current) {
+            playNewOrderChime();
+          }
+        }
+        seenIdsRef.current = incomingIds;
+        setData(payload);
+        setErrorMsg(null);
+        markSynced(payload.syncedAt);
+        setConnectionState((prev) =>
+          isManualReconnect || prev === "DISCONNECTED" ? "POLLING" : prev,
+        );
+      } catch {
+        setConnectionState("DISCONNECTED");
+        reportOffline();
       }
-      seenIdsRef.current = incomingIds;
-      setData(payload);
-      setErrorMsg(null);
-      markSynced(payload.syncedAt);
-      setConnectionState((prev) =>
-        isManualReconnect || prev === "DISCONNECTED" ? "POLLING" : prev,
-      );
-    } catch {
-      setConnectionState("DISCONNECTED");
-      reportOffline();
-    }
-  }, [markSynced, reportOffline]);
+    },
+    [markSynced, reportOffline],
+  );
 
   // Register KDS refresh with global ConnectionProvider reconnect flow (WP-18)
   useEffect(() => {

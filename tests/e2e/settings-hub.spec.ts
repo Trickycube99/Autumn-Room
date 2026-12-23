@@ -116,7 +116,9 @@ test.describe("WP-17 printers, order statuses, integrations status, and feature 
     await page.getByLabel(/Default printer label/i).fill("Counter Compact");
     await page.getByLabel(/Enable kitchen ticket printing/i).check();
     await page.getByRole("button", { name: "Save printer settings" }).click();
-    await expect(page.getByRole("status")).toContainText(`"${tillName}" (58mm)`);
+    await expect(
+      page.getByRole("status").filter({ hasText: `"${tillName}" (58mm)` }),
+    ).toBeVisible();
 
     await page.reload();
     await expect(page.getByRole("cell", { name: tillName })).toBeVisible();

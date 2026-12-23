@@ -28,6 +28,11 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
+      <head>
+        {/* Rendered directly inside <head> (not Next 15 streamed body metadata)
+            so browsers and Lighthouse always discover the manifest immediately. */}
+        <link rel="manifest" href="/manifest.webmanifest" />
+      </head>
       <body className="min-h-screen overflow-x-hidden antialiased">
         <ConnectionProvider>{children}</ConnectionProvider>
       </body>

@@ -16,6 +16,9 @@ const withSerwist = withSerwistInit({
   swSrc: "app/sw.ts",
   swDest: "public/sw.js",
   disable: process.env.NODE_ENV === "development",
+  // Do NOT force a full-page reload on reconnect — ConnectionProvider refreshes
+  // Orders and KDS gracefully while preserving unsaved form inputs (WP-18).
+  reloadOnOnline: false,
   additionalPrecacheEntries: [
     { url: "/offline", revision },
     { url: "/install", revision },

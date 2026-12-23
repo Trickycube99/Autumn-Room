@@ -5,4 +5,7 @@ coverage
 playwright-report
 test-results
 src/server/db/migrations
+public/sw.js
+public/sw.js.map
+public/swe-worker-*.js
 *.md
