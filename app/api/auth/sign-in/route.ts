@@ -14,7 +14,11 @@ import {
   signTimestamp,
 } from "@/server/auth/cookies";
 import { AuthError, toErrorResponse } from "@/server/auth/errors";
-import { consumeAuthRateLimit, getClientIp, resetAuthRateLimit } from "@/server/auth/rate-limit";
+import {
+  consumeSharedAuthRateLimit,
+  getClientIp,
+  resetSharedAuthRateLimit,
+} from "@/server/auth/rate-limit";
 import { loadUserWithPermissions, serializeUserSummary } from "@/server/auth/session";
 import { createSupabaseServerClient } from "@/server/auth/supabase";
 import { getDb } from "@/server/db";
@@ -48,7 +52,8 @@ export async function POST(request: Request) {
 
     const email = parsed.data.email.toLowerCase();
     const ip = getClientIp(request);
-    const rate = consumeAuthRateLimit(email, ip);
+    const db = getDb();
+    const rate = await consumeSharedAuthRateLimit(db, email, ip);
 
     if (!rate.allowed) {
       logger.warn("auth.sign_in.rate_limited", {
@@ -88,10 +93,10 @@ export async function POST(request: Request) {
       );
     }
 
-    resetAuthRateLimit(email, ip);
+    await resetSharedAuthRateLimit(db, email, ip);
 
     const now = Date.now();
-    await getDb()
+    await db
       .update(users)
       .set({ lastSeenAt: new Date(now), updatedAt: new Date(now) })
       .where(eq(users.id, appUser.id));

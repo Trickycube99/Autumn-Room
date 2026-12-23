@@ -55,6 +55,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Dependency security audit (fail on high severity)
+        run: pnpm audit --audit-level high
+
       - name: Check no aggregator domain calls
         run: pnpm check:no-aggregator-calls
 

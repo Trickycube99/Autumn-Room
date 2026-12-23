@@ -8,9 +8,14 @@ import {
   signTimestamp,
 } from "@/server/auth/cookies";
 import { AuthError, toErrorResponse } from "@/server/auth/errors";
-import { consumeAuthRateLimit, getClientIp, resetAuthRateLimit } from "@/server/auth/rate-limit";
+import {
+  consumeSharedAuthRateLimit,
+  getClientIp,
+  resetSharedAuthRateLimit,
+} from "@/server/auth/rate-limit";
 import { requireUser } from "@/server/auth/session";
 import { createSupabaseEphemeralClient } from "@/server/auth/supabase";
+import { getDb } from "@/server/db";
 
 const reauthSchema = z.object({
   password: z.string().min(1, "Enter your password."),
@@ -43,7 +48,8 @@ export async function POST(request: Request) {
     }
 
     const ip = getClientIp(request);
-    const rate = consumeAuthRateLimit(`reauth:${user.email}`, ip);
+    const db = getDb();
+    const rate = await consumeSharedAuthRateLimit(db, `reauth:${user.email}`, ip);
     if (!rate.allowed) {
       logger.warn("auth.reauth.rate_limited", {
         userId: user.id,
@@ -68,7 +74,7 @@ export async function POST(request: Request) {
       throw new AuthError(401, "INVALID_CREDENTIALS", "Incorrect password.");
     }
 
-    resetAuthRateLimit(`reauth:${user.email}`, ip);
+    await resetSharedAuthRateLimit(db, `reauth:${user.email}`, ip);
 
     const now = Date.now();
     const response = NextResponse.json(
