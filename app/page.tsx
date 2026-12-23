@@ -125,6 +125,18 @@ export default async function HomePage() {
               <Link href="/customers">Customers</Link>
             </Button>
           ) : null}
+          {user.permissions.has("cash.session") ||
+          user.permissions.has("cash.paid_out") ||
+          user.permissions.has("expense.manage") ? (
+            <Button asChild variant="secondary">
+              <Link href="/cash">Cash drawer</Link>
+            </Button>
+          ) : null}
+          {user.permissions.has("report.view_financial") ? (
+            <Button asChild variant="secondary">
+              <Link href="/reports/cash">Daily close</Link>
+            </Button>
+          ) : null}
           {canViewSettings(user) ? (
             <Button asChild variant="secondary">
               <Link href="/settings">Settings & Tax</Link>
