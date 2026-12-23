@@ -18,9 +18,27 @@ const exclusionRules: RuntimeCaching[] = SW_EXCLUDED_PATTERNS.map((rule) => ({
 }));
 
 // 2. App shell & static asset caching ONLY.
+const EXCLUDED_STATIC_CHUNK_SEGMENTS = [
+  "/_next/static/chunks/app/api/",
+  "/_next/static/chunks/app/orders/",
+  "/_next/static/chunks/app/payments/",
+  "/_next/static/chunks/app/refunds/",
+  "/_next/static/chunks/app/invoices/",
+  "/_next/static/chunks/app/print/",
+  "/_next/static/chunks/app/cash/",
+  "/_next/static/chunks/app/reports/",
+  "/_next/static/chunks/app/dashboard/",
+  "/_next/static/chunks/app/customers/",
+  "/_next/static/chunks/app/kds/",
+  "/_next/static/chunks/app/dispatch/",
+];
+
 const staticAssetRules: RuntimeCaching[] = [
   {
-    matcher: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/_next/static/"),
+    matcher: ({ url, sameOrigin }) =>
+      sameOrigin &&
+      url.pathname.startsWith("/_next/static/") &&
+      !EXCLUDED_STATIC_CHUNK_SEGMENTS.some((seg) => url.pathname.startsWith(seg)),
     handler: new CacheFirst({
       cacheName: "autumn-room-static-assets-v1",
     }),

@@ -20,7 +20,23 @@ const withSerwist = withSerwistInit({
     { url: "/offline", revision },
     { url: "/install", revision },
   ],
-  exclude: [/\.map$/, /^manifest.*\.js$/],
+  exclude: [
+    /\.map$/,
+    /^manifest.*\.js$/,
+    // Keep excluded business/PII/API route stubs out of precache keys (WP-18)
+    /chunks\/app\/api\//,
+    /chunks\/app\/orders\//,
+    /chunks\/app\/payments\//,
+    /chunks\/app\/refunds\//,
+    /chunks\/app\/invoices\//,
+    /chunks\/app\/print\//,
+    /chunks\/app\/cash\//,
+    /chunks\/app\/reports\//,
+    /chunks\/app\/dashboard\//,
+    /chunks\/app\/customers\//,
+    /chunks\/app\/kds\//,
+    /chunks\/app\/dispatch\//,
+  ],
 });
 
 const nextConfig: NextConfig = {

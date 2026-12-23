@@ -248,6 +248,11 @@ test.describe("WP-06 manual order entry flows", () => {
     await page.waitForTimeout(3500);
     await page.reload();
 
+    // WP-18: Draft must be offered explicitly for restore/discard, NOT restored silently
+    await expect(page.getByTestId("draft-recovery-notice")).toBeVisible();
+    await expect(page.getByLabel("Customer name")).toHaveValue("");
+    await page.getByRole("button", { name: "Restore draft" }).click();
+
     await expect(page.getByText(/Draft restored from/i)).toBeVisible();
     await expect(page.getByLabel("Customer name")).toHaveValue("Draft Tester");
 
