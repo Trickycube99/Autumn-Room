@@ -57,7 +57,12 @@ export default async function PrintTestPage() {
 
   return (
     <main className="mx-auto min-h-screen max-w-4xl space-y-6 p-6 print:p-0">
-      <PrintControls width="80mm" backHref="/" backLabel="Back home" allowWidthSwitch={false} />
+      <PrintControls
+        width="80mm"
+        backHref="/settings/printers"
+        backLabel="Back to printer settings"
+        showTillMeta={false}
+      />
       <h1 className="text-2xl font-bold print:hidden">Printer Calibration Test Page</h1>
       <p className="text-sm text-muted-foreground print:hidden">
         Use this page during P0 / P4 hardware validation with docs/printer-validation.md. Verify

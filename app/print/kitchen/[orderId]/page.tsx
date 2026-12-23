@@ -4,11 +4,12 @@ import { z } from "zod";
 import { PrintControls } from "@/components/print/print-controls";
 import { formatIstDateTime } from "@/lib/ist";
 import { ORDER_CHANNEL_LABELS } from "@/lib/order-state";
-import { normalizePaperWidth } from "@/lib/print";
 import { AppError, AuthError } from "@/server/auth/errors";
+import { canViewSettings } from "@/server/auth/policies";
 import { getCurrentUser } from "@/server/auth/session";
 import { getDb } from "@/server/db";
 import { getKitchenTicketPrintData } from "@/server/services/printing";
+import { getEffectiveTillPrinterSetting } from "@/server/services/settings-hub";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,7 @@ export default async function PrintKitchenTicketPage({
   searchParams,
 }: {
   params: Promise<{ orderId: string }>;
-  searchParams: Promise<{ width?: string; autoprint?: string }>;
+  searchParams: Promise<{ till?: string; autoprint?: string }>;
 }) {
   const { user, reason } = await getCurrentUser();
   if (!user) {
@@ -32,12 +33,14 @@ export default async function PrintKitchenTicketPage({
   }
 
   const rawSearch = await searchParams;
-  const width = normalizePaperWidth(rawSearch.width);
   const autoPrint = rawSearch.autoprint === "1";
 
   let ticket;
+  let printerSetting;
   try {
-    ticket = await getKitchenTicketPrintData(getDb(), user, rawParams.orderId);
+    const db = getDb();
+    ticket = await getKitchenTicketPrintData(db, user, rawParams.orderId);
+    printerSetting = await getEffectiveTillPrinterSetting(db, user.businessId, rawSearch.till);
   } catch (err) {
     if (err instanceof AuthError && err.status === 403) {
       return (
@@ -61,6 +64,7 @@ export default async function PrintKitchenTicketPage({
     throw err;
   }
 
+  const width = printerSetting.paperWidth;
   const widthCss = width === "58mm" ? "58mm" : "80mm";
   const pageMargin = width === "58mm" ? "2mm" : "3mm";
 
@@ -82,6 +86,9 @@ export default async function PrintKitchenTicketPage({
       <div className="mx-auto max-w-md print:mx-0 print:max-w-none">
         <PrintControls
           width={width}
+          tillName={printerSetting.tillName}
+          printerLabel={printerSetting.printerLabel}
+          settingsHref={canViewSettings(user) ? "/settings/printers" : undefined}
           backHref="/kds"
           backLabel="Back to KDS"
           autoPrint={autoPrint}

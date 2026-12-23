@@ -1,5 +1,3 @@
-export const PRINT_WIDTH_STORAGE_KEY = "autumn-room-print-width-v1";
-
 export type ReceiptPaperWidth = "58mm" | "80mm";
 
 export function normalizePaperWidth(raw: string | null | undefined): ReceiptPaperWidth {
