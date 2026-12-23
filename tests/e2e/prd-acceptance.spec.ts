@@ -212,7 +212,7 @@ test.describe("WP-20 PRD acceptance suite", () => {
     const sup = await createSupplier(db, ownerActor, { name: `WP20 Supplier ${tag}` });
     supplierId = sup.id;
 
-    // Channel separation fixture: Zomato order with external reference
+    // Channel separation fixture: Zomato order with external reference & commission metadata
     zomatoRef = `ZOM-WP20-${tag}`;
     await createOrder(
       db,
@@ -222,9 +222,12 @@ test.describe("WP-20 PRD acceptance suite", () => {
         fulfilment: "DELIVERY",
         customerName: `Zom Guest ${tag}`,
         deliveryAddress: "42 Park View",
-        commissionBps: 1800,
-        aggregatorReportedTotalPaise: 21000n,
-        settlementStatus: "PENDING",
+        aggregator: {
+          aggregatorOrderRef: zomatoRef,
+          commissionBps: 1800,
+          aggregatorReportedTotalPaise: 21000n,
+          settlementStatus: "PENDING",
+        },
         items: [{ productId, quantity: 1 }],
       },
       ownerActor,

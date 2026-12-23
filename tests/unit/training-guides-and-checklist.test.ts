@@ -29,7 +29,7 @@ describe("WP-20 role training guides match DEFAULT_ROLE_PERMISSIONS (PRD 4.2/4.3
       }
 
       // Also verify every granted permission for the role is documented in the guide
-      const documentedSet = new Set(foundPermKeys);
+      const documentedSet = new Set<string>(foundPermKeys);
       for (const expectedKey of allowedSet) {
         expect(
           documentedSet.has(expectedKey),

@@ -148,11 +148,11 @@ test.describe("WP-13 purchasing UI, immutability, and RBAC", () => {
       .filter({ has: page.getByRole("button", { name: "Receive goods" }) })
       .last();
     await poCard.getByRole("button", { name: "Receive goods" }).click();
-    // Fill a future expiry date for any pre-filled perishable receipt line (e.g. demo Mint Coriander Mix)
-    const ingSelects = page.locator(
-      'select[aria-label^="Receipt line "][aria-label$=" ingredient"]',
-    );
+    // Wait for pre-filled receipt lines to render, then fill expiry dates for perishable items
+    await expect(page.getByRole("combobox", { name: "Receipt line 1 ingredient" })).toBeVisible();
+    const ingSelects = page.getByRole("combobox", { name: /^Receipt line \d+ ingredient$/ });
     const lineCount = await ingSelects.count();
+    expect(lineCount).toBeGreaterThan(0);
     for (let i = 0; i < lineCount; i += 1) {
       const selectedText = await ingSelects.nth(i).locator("option:checked").textContent();
       if (selectedText?.includes("perishable")) {
