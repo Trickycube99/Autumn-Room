@@ -11,7 +11,8 @@ function immutableResponse() {
   return NextResponse.json(
     {
       code: "RECEIPT_IMMUTABLE",
-      message: "Posted goods receipts cannot be edited or deleted. Record an ADJUSTMENT movement instead.",
+      message:
+        "Posted goods receipts cannot be edited or deleted. Record an ADJUSTMENT movement instead.",
     },
     { status: 409 },
   );

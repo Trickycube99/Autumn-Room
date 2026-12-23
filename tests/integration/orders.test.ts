@@ -147,7 +147,10 @@ describeDb("WP-05 DB integration: order core, state machine, concurrency, DEC-12
 
   it("rejects creating an order with an unavailable item and writes zero rows", async () => {
     const db = getDb();
-    const beforeCount = await db.select({ cnt: sql<number>`count(*)::int` }).from(orders);
+    const beforeCount = await db
+      .select({ cnt: sql<number>`count(*)::int` })
+      .from(orders)
+      .where(eq(orders.createdBy, cashier.id));
 
     await expect(
       createOrder(
@@ -162,7 +165,10 @@ describeDb("WP-05 DB integration: order core, state machine, concurrency, DEC-12
       ),
     ).rejects.toMatchObject({ status: 409, code: "PRODUCT_UNAVAILABLE" });
 
-    const afterCount = await db.select({ cnt: sql<number>`count(*)::int` }).from(orders);
+    const afterCount = await db
+      .select({ cnt: sql<number>`count(*)::int` })
+      .from(orders)
+      .where(eq(orders.createdBy, cashier.id));
     expect(afterCount[0]?.cnt).toBe(beforeCount[0]?.cnt);
   });
 

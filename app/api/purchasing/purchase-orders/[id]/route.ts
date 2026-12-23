@@ -4,10 +4,7 @@ import { PURCHASE_ORDER_STATUSES } from "@/lib/purchasing";
 import { toErrorResponse } from "@/server/auth/errors";
 import { requireUser } from "@/server/auth/session";
 import { getDb } from "@/server/db";
-import {
-  getPurchaseOrderDetail,
-  updatePurchaseOrderStatus,
-} from "@/server/services/purchasing";
+import { getPurchaseOrderDetail, updatePurchaseOrderStatus } from "@/server/services/purchasing";
 
 const paramsSchema = z.object({ id: z.string().uuid("Invalid PO ID.") });
 

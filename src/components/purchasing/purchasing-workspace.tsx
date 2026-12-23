@@ -176,8 +176,14 @@ export function PurchasingWorkspace({
       };
       const histJson = (await histRes.json()) as { history?: HistoryRow[]; message?: string };
 
-      if (!supRes.ok) {
-        setError(supJson.message ?? "Could not load purchasing data.");
+      if (!supRes.ok || !poRes.ok || !lowRes.ok || !histRes.ok) {
+        setError(
+          supJson.message ??
+            poJson.message ??
+            lowJson.message ??
+            histJson.message ??
+            "Could not load purchasing data.",
+        );
         return;
       }
 
@@ -550,7 +556,8 @@ export function PurchasingWorkspace({
                     ) : null}
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {[s.contactName, s.phone, s.gstin].filter(Boolean).join(" · ") || "No contact info"}
+                    {[s.contactName, s.phone, s.gstin].filter(Boolean).join(" · ") ||
+                      "No contact info"}
                   </p>
                 </div>
                 {canManage ? (
@@ -615,7 +622,9 @@ export function PurchasingWorkspace({
                       value={line.ingredientId}
                       onChange={(e) =>
                         setPoLines((prev) =>
-                          prev.map((l, i) => (i === idx ? { ...l, ingredientId: e.target.value } : l)),
+                          prev.map((l, i) =>
+                            i === idx ? { ...l, ingredientId: e.target.value } : l,
+                          ),
                         )
                       }
                       className="rounded border border-input bg-background px-2 py-1 text-sm sm:col-span-4"
@@ -665,7 +674,9 @@ export function PurchasingWorkspace({
                       value={line.unitCostPaise}
                       onChange={(e) =>
                         setPoLines((prev) =>
-                          prev.map((l, i) => (i === idx ? { ...l, unitCostPaise: e.target.value } : l)),
+                          prev.map((l, i) =>
+                            i === idx ? { ...l, unitCostPaise: e.target.value } : l,
+                          ),
                         )
                       }
                       className="rounded border border-input bg-background px-2 py-1 text-sm sm:col-span-3"
@@ -746,7 +757,10 @@ export function PurchasingWorkspace({
                       Mark sent
                     </Button>
                   ) : null}
-                  {canReceive && (po.status === "DRAFT" || po.status === "SENT" || po.status === "PARTIALLY_RECEIVED") ? (
+                  {canReceive &&
+                  (po.status === "DRAFT" ||
+                    po.status === "SENT" ||
+                    po.status === "PARTIALLY_RECEIVED") ? (
                     <Button type="button" size="sm" onClick={() => startReceiveForPo(po)}>
                       Receive goods
                     </Button>
@@ -834,7 +848,9 @@ export function PurchasingWorkspace({
                       value={line.ingredientId}
                       onChange={(e) =>
                         setRecLines((prev) =>
-                          prev.map((l, i) => (i === idx ? { ...l, ingredientId: e.target.value } : l)),
+                          prev.map((l, i) =>
+                            i === idx ? { ...l, ingredientId: e.target.value } : l,
+                          ),
                         )
                       }
                       className="rounded border border-input bg-background px-2 py-1 text-sm sm:col-span-3"
@@ -887,7 +903,9 @@ export function PurchasingWorkspace({
                       value={line.unitCostPaise}
                       onChange={(e) =>
                         setRecLines((prev) =>
-                          prev.map((l, i) => (i === idx ? { ...l, unitCostPaise: e.target.value } : l)),
+                          prev.map((l, i) =>
+                            i === idx ? { ...l, unitCostPaise: e.target.value } : l,
+                          ),
                         )
                       }
                       className="rounded border border-input bg-background px-2 py-1 text-sm sm:col-span-2"
@@ -909,7 +927,9 @@ export function PurchasingWorkspace({
                       value={line.expiryDate}
                       onChange={(e) =>
                         setRecLines((prev) =>
-                          prev.map((l, i) => (i === idx ? { ...l, expiryDate: e.target.value } : l)),
+                          prev.map((l, i) =>
+                            i === idx ? { ...l, expiryDate: e.target.value } : l,
+                          ),
                         )
                       }
                       className="rounded border border-input bg-background px-2 py-1 text-sm sm:col-span-2"

@@ -6,12 +6,7 @@ import {
   PURCHASE_ORDER_STATUSES,
   type PurchaseOrderStatus,
 } from "@/lib/purchasing";
-import {
-  formatQtyMillis,
-  parseQtyMillis,
-  type BaseUnit,
-  type StockStatus,
-} from "@/lib/quantity";
+import { formatQtyMillis, parseQtyMillis, type BaseUnit, type StockStatus } from "@/lib/quantity";
 import { AppError } from "@/server/auth/errors";
 import { requirePermission, type AuthenticatedUser } from "@/server/auth/session";
 import type { Database, DbTransaction } from "@/server/db";
@@ -333,20 +328,16 @@ export async function listPurchaseOrders(
     .where(inArray(purchaseOrderItems.purchaseOrderId, poIds));
 
   // Sum received quantities per (po_id, ingredient_id)
-  const receivedRows = await db.execute<{
-    purchase_order_id: string;
-    ingredient_id: string;
-    received_base: string;
-  }>(sql`
-    SELECT
-      gr.purchase_order_id,
-      gri.ingredient_id,
-      SUM(gri.quantity_base)::text AS received_base
-    FROM public.goods_receipts gr
-    JOIN public.goods_receipt_items gri ON gri.goods_receipt_id = gr.id
-    WHERE gr.purchase_order_id = ANY(${poIds}::uuid[])
-    GROUP BY gr.purchase_order_id, gri.ingredient_id
-  `);
+  const receivedRows = await db
+    .select({
+      purchase_order_id: goodsReceipts.purchaseOrderId,
+      ingredient_id: goodsReceiptItems.ingredientId,
+      received_base: sql<string>`SUM(${goodsReceiptItems.quantityBase})::text`,
+    })
+    .from(goodsReceipts)
+    .innerJoin(goodsReceiptItems, eq(goodsReceiptItems.goodsReceiptId, goodsReceipts.id))
+    .where(inArray(goodsReceipts.purchaseOrderId, poIds))
+    .groupBy(goodsReceipts.purchaseOrderId, goodsReceiptItems.ingredientId);
 
   const receivedMap = new Map<string, string>();
   for (const r of receivedRows) {
@@ -383,11 +374,7 @@ export async function listPurchaseOrders(
   });
 }
 
-export async function getPurchaseOrderDetail(
-  db: Executor,
-  actor: AuthenticatedUser,
-  poId: string,
-) {
+export async function getPurchaseOrderDetail(db: Executor, actor: AuthenticatedUser, poId: string) {
   assertCanReadPurchasing(actor);
   const canViewCost = actor.permissions.has("inventory.view_cost");
 
@@ -482,7 +469,11 @@ export async function createPurchaseOrder(
       throw new AppError(404, "SUPPLIER_NOT_FOUND", "Supplier not found.");
     }
     if (!supplier.isActive) {
-      throw new AppError(400, "SUPPLIER_INACTIVE", "Cannot create a PO for a deactivated supplier.");
+      throw new AppError(
+        400,
+        "SUPPLIER_INACTIVE",
+        "Cannot create a PO for a deactivated supplier.",
+      );
     }
 
     const validatedLines: Array<{
@@ -693,7 +684,9 @@ export async function postGoodsReceipt(
         const [supplier] = await tx
           .select()
           .from(suppliers)
-          .where(and(eq(suppliers.id, input.supplierId), eq(suppliers.businessId, actor.businessId)))
+          .where(
+            and(eq(suppliers.id, input.supplierId), eq(suppliers.businessId, actor.businessId)),
+          )
           .limit(1);
         if (!supplier) {
           throw new AppError(404, "SUPPLIER_NOT_FOUND", "Supplier not found.");
@@ -718,7 +711,11 @@ export async function postGoodsReceipt(
             throw new AppError(409, "PO_CANCELLED", "Cannot receive goods against a cancelled PO.");
           }
           if (poRow.status === "RECEIVED") {
-            throw new AppError(409, "PO_ALREADY_RECEIVED", "Purchase order is already fully received.");
+            throw new AppError(
+              409,
+              "PO_ALREADY_RECEIVED",
+              "Purchase order is already fully received.",
+            );
           }
           if (poRow.supplierId !== supplier.id) {
             throw new AppError(
@@ -749,7 +746,10 @@ export async function postGoodsReceipt(
             .select()
             .from(ingredients)
             .where(
-              and(eq(ingredients.id, line.ingredientId), eq(ingredients.businessId, actor.businessId)),
+              and(
+                eq(ingredients.id, line.ingredientId),
+                eq(ingredients.businessId, actor.businessId),
+              ),
             )
             .limit(1);
           if (!ing) {
@@ -1053,8 +1053,7 @@ export async function getPurchaseHistory(
   return rows.map((r) => ({
     receiptId: r.receipt_id,
     receiptItemId: r.receipt_item_id,
-    receivedAt:
-      r.received_at instanceof Date ? r.received_at.toISOString() : String(r.received_at),
+    receivedAt: r.received_at instanceof Date ? r.received_at.toISOString() : String(r.received_at),
     supplierId: r.supplier_id,
     supplierName: r.supplier_name,
     poNumber: r.po_number,
