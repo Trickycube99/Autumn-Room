@@ -166,14 +166,19 @@ test.describe("WP-13 purchasing UI, immutability, and RBAC", () => {
     );
     await expect(ingSelects.first()).toBeVisible();
     await expect.poll(() => ingSelects.count()).toBeGreaterThan(0);
-    const lineCount = await ingSelects.count();
-    for (let i = 0; i < lineCount; i += 1) {
-      const selectedText = await ingSelects.nth(i).locator("option:checked").textContent();
-      if (selectedText?.includes("perishable")) {
-        await page
-          .locator(`input[aria-label="Receipt line ${i + 1} expiry date"]`)
-          .fill("2027-01-15");
-      }
+    const perishableLineNumbers = await ingSelects.evaluateAll((selects) =>
+      selects
+        .map((sel, idx) => {
+          const s = sel as HTMLSelectElement;
+          const text = s.selectedOptions[0]?.textContent ?? "";
+          return text.includes("perishable") ? idx + 1 : -1;
+        })
+        .filter((n) => n > 0),
+    );
+    for (const lineNo of perishableLineNumbers) {
+      const expiryInput = page.locator(`input[aria-label="Receipt line ${lineNo} expiry date"]`);
+      await expiryInput.fill("2027-01-15");
+      await expect(expiryInput).toHaveValue("2027-01-15");
     }
     await page.getByRole("button", { name: "Post goods receipt" }).click();
     await expect(page.getByText(/Goods receipt posted/i)).toBeVisible();
