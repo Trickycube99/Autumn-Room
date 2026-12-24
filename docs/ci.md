@@ -41,3 +41,5 @@ These settings **cannot** be applied from the local repository. Configure them o
 Database integration tests that previously used inline `process.env.DATABASE_URL ? describe : describe.skip` now use `tests/integration/describe-db.ts`:
 - When `CI` is set, missing `DATABASE_URL` throws immediately and `describeDb` always resolves to `describe` (never `describe.skip`).
 - Locally (when `CI` is unset/false), missing `DATABASE_URL` continues to skip gracefully.
+
+<!-- Branch protection verification test PR (safe to keep or remove). -->
