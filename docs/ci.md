@@ -16,7 +16,7 @@ All workflow actions use **major-version tags** to match the repository's existi
 - `actions/checkout@v4`
 - `pnpm/action-setup@v4` (`version: 10.34.10`)
 - `actions/setup-node@v4` (`node-version: "22"`)
-- `supabase/setup-cli@v1` (`version: "3.7.0"`, matching `package.json`)
+- `supabase/setup-cli@v3` (`version: "3.7.0"`, matching `package.json`)
 - `actions/upload-artifact@v4`
 
 ## Required GitHub Branch-Protection Settings (Owner Action Required)
