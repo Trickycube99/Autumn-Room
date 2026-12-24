@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   verify:
-    name: Lint, Typecheck, Test, Build, Migrate
+    name: Lint, Typecheck, Unit, Build
     runs-on: ubuntu-latest
 
     services:
@@ -76,8 +76,197 @@ jobs:
       - name: Apply migrations to empty database
         run: pnpm db:migrate
 
-      - name: Verify seed stub
+      - name: Verify idempotent seed
         run: pnpm db:seed
 
       - name: Build Next.js app
         run: pnpm build
+
+  integration:
+    name: Integration tests
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: autumn_room_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d autumn_room_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/autumn_room_test
+      NEXT_PUBLIC_APP_ENV: local
+      NEXT_PUBLIC_APP_VERSION: 0.1.0
+      SENTRY_DSN: ""
+      NEXT_PUBLIC_SENTRY_DSN: ""
+      CI: "true"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.10
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Bootstrap Supabase-compatible RLS roles on plain Postgres
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+              CREATE ROLE anon NOLOGIN;
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+              CREATE ROLE authenticated NOLOGIN;
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
+              CREATE ROLE service_role NOLOGIN BYPASSRLS;
+            END IF;
+          END $$;
+          GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+          ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+            GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO anon, authenticated, service_role;
+          ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+            GRANT USAGE, SELECT ON SEQUENCES TO anon, authenticated, service_role;
+          ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+            GRANT EXECUTE ON FUNCTIONS TO anon, authenticated, service_role;
+          SQL
+
+      - name: Apply migrations to empty database
+        run: pnpm db:migrate
+
+      - name: Seed database
+        run: pnpm db:seed
+
+      - name: Run integration tests (fail if any test is skipped)
+        run: |
+          pnpm vitest run tests/integration \
+            --reporter=default \
+            --reporter=json \
+            --outputFile=/tmp/integration-results.json
+          node -e '
+            const fs = require("fs");
+            const r = JSON.parse(fs.readFileSync("/tmp/integration-results.json", "utf8"));
+            console.log(`Integration summary: passed=${r.numPassedTests}, failed=${r.numFailedTests}, pending/skipped=${r.numPendingTests}, todo=${r.numTodoTests}`);
+            if (r.numPendingTests > 0 || r.numTodoTests > 0 || r.numFailedTests > 0 || r.numPassedTests === 0) {
+              console.error("Integration suite failed strict CI checks (skipped, todo, failed, or empty).");
+              process.exit(1);
+            }
+          '
+
+  e2e:
+    name: E2E tests (desktop & android)
+    runs-on: ubuntu-latest
+    needs: [verify, integration]
+
+    env:
+      NEXT_PUBLIC_APP_ENV: local
+      NEXT_PUBLIC_APP_VERSION: 0.1.0
+      SENTRY_DSN: ""
+      NEXT_PUBLIC_SENTRY_DSN: ""
+      AGGREGATOR_API_ENABLED: "false"
+      QZ_TRAY_ENABLED: "false"
+      TRUSTED_DEVICE_SESSION_ENABLED: "true"
+      CI: "true"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.10
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: "3.7.0"
+
+      - name: Start local Supabase stack
+        run: supabase start
+
+      - name: Export local Supabase environment variables
+        run: |
+          supabase status -o env > /tmp/supabase.env
+          get_val() {
+            grep "^$1=" /tmp/supabase.env | head -n1 | cut -d= -f2- | sed 's/^"//; s/"$//'
+          }
+          echo "DATABASE_URL=$(get_val DB_URL)" >> "$GITHUB_ENV"
+          echo "NEXT_PUBLIC_SUPABASE_URL=$(get_val API_URL)" >> "$GITHUB_ENV"
+          echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$(get_val ANON_KEY)" >> "$GITHUB_ENV"
+          echo "SUPABASE_SERVICE_ROLE_KEY=$(get_val SERVICE_ROLE_KEY)" >> "$GITHUB_ENV"
+          echo "SESSION_SIGNING_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          rm -f /tmp/supabase.env
+
+      - name: Reset database, apply migrations, and seed
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          DROP SCHEMA IF EXISTS drizzle CASCADE;
+          DROP SCHEMA IF EXISTS public CASCADE;
+          CREATE SCHEMA public;
+          GRANT ALL ON SCHEMA public TO postgres, anon, authenticated, service_role;
+          ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+            GRANT ALL ON TABLES TO postgres, anon, authenticated, service_role;
+          ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+            GRANT ALL ON SEQUENCES TO postgres, anon, authenticated, service_role;
+          ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+            GRANT ALL ON ROUTINES TO postgres, anon, authenticated, service_role;
+          SQL
+          pnpm db:migrate
+          REALTIME_CONTAINER=$(docker ps --filter "name=supabase_realtime_" --format "{{.Names}}" | head -n1)
+          if [ -n "$REALTIME_CONTAINER" ]; then
+            docker restart "$REALTIME_CONTAINER"
+          fi
+          pnpm db:seed
+
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Build Next.js app for E2E
+        run: pnpm build
+
+      - name: Run Playwright E2E suite (desktop 1366x768 & android 390x844)
+        run: pnpm test:e2e
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+      - name: Stop local Supabase stack
+        if: always()
+        run: supabase stop --no-backup || true
