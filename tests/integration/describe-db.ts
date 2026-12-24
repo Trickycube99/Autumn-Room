@@ -13,7 +13,9 @@ config();
  * - Locally (`process.env.CI` unset/false): returns `describe` when `DATABASE_URL`
  *   is present, otherwise `describe.skip` so pure unit workflows can run without Postgres.
  */
-export function resolveDescribeDb(env: NodeJS.ProcessEnv = process.env): typeof describe {
+export function resolveDescribeDb(
+  env: Record<string, string | undefined> = process.env,
+): typeof describe | typeof describe.skip {
   const rawCi = (env.CI ?? "").trim().toLowerCase();
   const isCi = rawCi !== "" && rawCi !== "false" && rawCi !== "0";
   const hasDbUrl = Boolean(env.DATABASE_URL && env.DATABASE_URL.trim().length > 0);
