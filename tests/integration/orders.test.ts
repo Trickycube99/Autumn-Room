@@ -2,7 +2,7 @@ import { config } from "dotenv";
 import path from "path";
 import { randomUUID } from "crypto";
 import { eq, sql } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { calculateOrderSummary } from "@/lib/order-pricing";
 import { DEFAULT_ROLE_PERMISSIONS } from "@/lib/permissions";
 import type { AuthenticatedUser } from "@/server/auth/session";
@@ -20,11 +20,10 @@ import {
   transitionOrder,
 } from "@/server/services/orders";
 import { addTaxRate, createTaxCategory } from "@/server/services/settings";
+import { describeDb } from "./describe-db";
 
 config({ path: path.resolve(process.cwd(), ".env.local") });
 config();
-
-const describeDb = process.env.DATABASE_URL ? describe : describe.skip;
 
 async function expectDbErrorMatching(promise: Promise<unknown>, pattern: RegExp) {
   let caught: unknown;

@@ -2,7 +2,7 @@ import { config } from "dotenv";
 import path from "path";
 import { randomUUID } from "crypto";
 import { and, desc, eq } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it } from "vitest";
 import { DEFAULT_ROLE_PERMISSIONS } from "@/lib/permissions";
 import type { AuthenticatedUser } from "@/server/auth/session";
 import { closeDatabase, getDb } from "@/server/db";
@@ -18,11 +18,10 @@ import {
   lookupCustomers,
   updateCustomer,
 } from "@/server/services/customers";
+import { describeDb } from "./describe-db";
 
 config({ path: path.resolve(process.cwd(), ".env.local") });
 config();
-
-const describeDb = process.env.DATABASE_URL ? describe : describe.skip;
 
 describeDb("WP-04 DB integration: customers, normalization, privacy, retention", () => {
   const suffix = randomUUID().slice(0, 6);

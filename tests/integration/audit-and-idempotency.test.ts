@@ -2,17 +2,16 @@ import { config } from "dotenv";
 import path from "path";
 import { randomUUID } from "crypto";
 import { eq, sql } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it } from "vitest";
 import { closeDatabase, getDb } from "@/server/db";
 import { auditLogs, idempotencyKeys, users } from "@/server/db/schema";
 import { DEFAULT_BUSINESS_ID, seedIdentity } from "@/server/db/seed-identity";
 import { writeAudit } from "@/server/services/audit";
 import { IdempotencyError, runIdempotent } from "@/server/services/idempotency";
+import { describeDb } from "./describe-db";
 
 config({ path: path.resolve(process.cwd(), ".env.local") });
 config();
-
-const describeDb = process.env.DATABASE_URL ? describe : describe.skip;
 
 describeDb("WP-01 DB integration: audit, idempotency, unique email", () => {
   const testRunId = randomUUID();
