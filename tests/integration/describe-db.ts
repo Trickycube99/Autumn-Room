@@ -15,6 +15,7 @@ config();
  */
 export function resolveDescribeDb(
   env: Record<string, string | undefined> = process.env,
+  suiteApi: typeof describe = describe,
 ): typeof describe | typeof describe.skip {
   const rawCi = (env.CI ?? "").trim().toLowerCase();
   const isCi = rawCi !== "" && rawCi !== "false" && rawCi !== "0";
@@ -26,10 +27,10 @@ export function resolveDescribeDb(
         "DATABASE_URL is required in CI — refusing to skip database integration tests.",
       );
     }
-    return describe;
+    return suiteApi;
   }
 
-  return hasDbUrl ? describe : describe.skip;
+  return hasDbUrl ? suiteApi : suiteApi.skip;
 }
 
 export const describeDb = resolveDescribeDb();
